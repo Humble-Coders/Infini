@@ -6,7 +6,7 @@ See [`CLAUDE.md`](./CLAUDE.md) for architecture rules and [`docs/PRD.md`](./docs
 
 ## Getting started
 
-**Requirements:** Node 20+.
+**Requirements:** Node 22+.
 
 ```bash
 git clone git@github.com:Humble-Coders/Infini.git
