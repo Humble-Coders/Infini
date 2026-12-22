@@ -60,22 +60,31 @@ firebase deploy --only firestore:rules,firestore:indexes --account executives@hu
 
 | Field | Value |
 |---|---|
-| Backend name | TODO |
-| Staging URL | `https://TODO.web.app` |
-| Connected repo | `Humble-Coders/Infini`, branch TODO |
+| Backend name | `infini` |
+| Region | `asia-southeast1` (Singapore), the closest App Hosting region to India. Firestore is in the US (`nam5`), but content is cached on the server, so visitors rarely wait on it |
+| Connected repo | `Humble-Coders/Infini`, live branch `main`, automatic rollouts on |
 | Root config | `apphosting.yaml` (committed) |
 | Build command | `npm run build` (default) |
 
-**Staging must never be indexed.** Enforced two ways — both already in the
-repo, neither needs console configuration:
-- `next.config.ts`'s `headers()` sets `X-Robots-Tag: noindex` on every
-  response unless `NEXT_PUBLIC_SITE_ENV=production` (resolved at build time,
-  not per request — no Edge Middleware invocation cost).
-- `app/robots.ts` serves a disallow-all `robots.txt` under the same condition.
+**First-time setup, in this order** (project owner account):
 
-`NEXT_PUBLIC_SITE_ENV` is set to `staging` for this backend (see Environment
-variables below) and only ever flips to `production` on the T26 production
-backend.
+1. **Storage:** console → Storage → Get started, then
+   `firebase deploy --only storage --project infini-f4388`.
+2. **Authentication:** console → Authentication → Get started → Email/Password.
+3. **Secrets.** Each command asks for the value; it is never stored in the repo:
+   `firebase apphosting:secrets:set <name> --project infini-f4388` for
+   `infini-admin-email`, `infini-admin-password` (12+ characters),
+   `infini-admin-session-secret` (32+ random characters), `infini-smtp-user`,
+   `infini-smtp-pass` (a Google App Password) and `infini-lead-notify-to`.
+4. **Backend:** console → App Hosting → Get started, with the values above.
+5. If the first rollout says a secret can't be read, grant access and roll out again:
+   `firebase apphosting:secrets:grantaccess <name> --backend infini --project infini-f4388`.
+6. Check `https://<backend>.hosted.app/api/health?deep=1` answers `"status":"ok"`.
+7. **Domain:** App Hosting → Settings → Add custom domain → `infini.co.in`. Change
+   only the A/CNAME/TXT records it lists. Leave MX and other mail records alone.
+
+A build with `NEXT_PUBLIC_SITE_ENV` other than `production` is never indexed:
+`next.config.ts` sends `X-Robots-Tag: noindex` and `app/robots.ts` blocks search engines.
 
 ## Authorized domains (Firebase Auth)
 

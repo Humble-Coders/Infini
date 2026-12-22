@@ -14,7 +14,12 @@ import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
  * Publishing calls `revalidatePublicContent()`, so edits go live at once.
  */
 const CONTENT_TAG = "public-content";
-const MAX_AGE_SECONDS = 600;
+/*
+ * Vercel shares one cache between servers. Firebase App Hosting keeps one per
+ * server, and publishing refreshes only the server that handled it, so there the
+ * window is short: every server catches up within a minute.
+ */
+const MAX_AGE_SECONDS = process.env.VERCEL ? 600 : 60;
 
 /** Vercel keeps this cache across deploys; keying it by release stops new code reading old shapes. */
 const RELEASE = process.env.VERCEL_GIT_COMMIT_SHA ?? "local";
