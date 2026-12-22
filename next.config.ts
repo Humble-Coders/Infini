@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import path from "path";
+import { contentSecurityPolicy } from "./lib/security/csp";
 
 // Staging must never be indexable. Resolved once at build time (not per
 // request like the middleware this replaces) since NEXT_PUBLIC_SITE_ENV is
@@ -53,32 +54,7 @@ const nextConfig: NextConfig = {
     return legacyIndustries.map(([source, destination]) => ({ source, destination, permanent: true }));
   },
   async headers() {
-    // Content-Security-Policy. Inline scripts stay allowed because Next.js and
-    // the theme bootstrap emit them (a nonce-based policy needs middleware and
-    // dynamic rendering, which would cost the static/ISR pages); everything
-    // else is pinned down: no plugins, no foreign scripts, no framing by other
-    // sites, forms only to this origin, images/frames only from known hosts.
-    const isDev = process.env.NODE_ENV !== "production";
-    const csp = [
-      "default-src 'self'",
-      // google.com / gstatic.com: reCAPTCHA on the contact form, loaded on submit.
-      `script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google.com https://www.gstatic.com${isDev ? " 'unsafe-eval'" : ""}`,
-      "style-src 'self' 'unsafe-inline'",
-      `img-src 'self' data: blob: https://firebasestorage.googleapis.com https://*.firebasestorage.app https://images.unsplash.com https://media.licdn.com https://*.google-analytics.com https://www.googletagmanager.com${isDev ? " http://127.0.0.1:9199 http://localhost:9199" : ""}`,
-      "font-src 'self' data:",
-      "media-src 'self'",
-      `connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com${isDev ? " ws: http://127.0.0.1:8080 http://localhost:8080" : ""}`,
-      "frame-src https://maps.google.com https://www.google.com",
-      "worker-src 'self' blob:",
-      "object-src 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-      "frame-ancestors 'self'",
-      ...(isDev ? [] : ["upgrade-insecure-requests"]),
-    ].join("; ");
-
     const securityHeaders = [
-      { key: "Content-Security-Policy", value: csp },
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "X-Frame-Options", value: "SAMEORIGIN" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -98,9 +74,26 @@ const nextConfig: NextConfig = {
 
     const globalSecurity = { source: "/:path*", headers: securityHeaders };
 
-    if (isProduction) return [globalSecurity];
+    // Pages get their Content-Security-Policy, with a per-request nonce, from
+    // middleware.ts. These are the routes that middleware skips: API responses
+    // and files. They run no inline scripts, so they need no nonce.
+    const filePolicy = contentSecurityPolicy({ isDev: process.env.NODE_ENV !== "production" });
+    const fileSecurity = ["/api/:path*", "/_next/:path*", "/:file(.*\\.[a-zA-Z0-9]+)"].map((source) => ({
+      source,
+      headers: [{ key: "Content-Security-Policy", value: filePolicy }],
+    }));
+
+    // The link preview image is meant to be shown by other sites and apps.
+    const shareImage = {
+      source: "/og/:path*",
+      headers: [{ key: "Cross-Origin-Resource-Policy", value: "cross-origin" }],
+    };
+
+    if (isProduction) return [globalSecurity, ...fileSecurity, shareImage];
     return [
       globalSecurity,
+      ...fileSecurity,
+      shareImage,
       {
         source: "/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex" }],

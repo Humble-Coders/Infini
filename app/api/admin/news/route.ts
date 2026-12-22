@@ -1,13 +1,13 @@
 import "server-only";
 
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
 import { requireApiRole, CONTENT_ROLES } from "@/lib/auth/requireApiRole";
 import {
   getStoredArticles,
   saveStoredArticle,
   deleteStoredArticle,
 } from "@/lib/data/newsStorage";
+import { revalidatePublicContent } from "@/lib/data/contentCache";
 
 export async function GET(request: NextRequest) {
   try {
@@ -36,10 +36,7 @@ export async function POST(request: NextRequest) {
 
     const savedArticle = await saveStoredArticle(payload);
 
-    // Instantly invalidate public ISR caches so changes appear globally across India, Australia, etc.
-    revalidatePath("/");
-    revalidatePath("/news");
-    revalidatePath(`/news/${savedArticle.slug}`);
+    revalidatePublicContent();
 
     return NextResponse.json({ ok: true, article: savedArticle });
   } catch (error) {
@@ -62,8 +59,7 @@ export async function DELETE(request: NextRequest) {
 
     await deleteStoredArticle(id);
 
-    revalidatePath("/");
-    revalidatePath("/news");
+    revalidatePublicContent();
 
     return NextResponse.json({ ok: true });
   } catch (error) {

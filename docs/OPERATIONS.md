@@ -10,7 +10,7 @@ How the INFINI website and admin dashboard run in production, and what to do whe
 | Admin dashboard | `i-shubham24/Infini-Dashboard` (cloned into `admin/` locally) | Separate Vercel project | Firestore + Auth + Storage via Admin SDK; website `/api/revalidate` |
 | Data | Firebase project `infini-f4388` | Google Cloud | — |
 
-- **Content flow:** an admin saves → the dashboard writes Firestore → it calls the website's signed `/api/revalidate` → pages rebuild on their next request. If that call fails, pages still refresh within 10 minutes (ISR), and the editor sees a warning.
+- **Content flow:** an admin saves → the dashboard writes Firestore → it calls the website's signed `/api/revalidate` → pages rebuild on their next request. If that call fails, pages still refresh within 10 minutes (content cache), and the editor sees a warning.
 - **Enquiries:** contact form → validate → spam checks → store attachment → **write the lead** → email the team → record email status on the lead. A lead never depends on email delivery. Failed emails show in the dashboard.
 
 ## One-time setup checklist

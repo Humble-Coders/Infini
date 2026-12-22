@@ -4,24 +4,11 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Container } from "@/components/ui/container";
-import { getNewsBySlug, getPublishedNewsSlugs } from "@/lib/data/news";
+import { getNewsBySlug } from "@/lib/data/news";
 import { NewsBody } from "@/components/news/NewsBody";
 import { JsonLd, articleJsonLd, breadcrumbJsonLd } from "@/components/seo/JsonLd";
 import { ogTitle, pageTitle, canonicalUrl, siteUrl } from "@/lib/seo";
-
-
-/*
- * ISR window. Without this the route re-renders and re-reads Firestore on
- * every request, so returning to a page costs the same round trips as
- * arriving the first time. Publishing should still revalidate the path for
- * an immediate update; this is the floor, not the mechanism.
- */
-export const revalidate = 600;
-
-export async function generateStaticParams() {
-  const slugs = await getPublishedNewsSlugs();
-  return slugs.map((slug) => ({ slug }));
-}
+import { shareCard } from "@/lib/shareCard";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -34,12 +21,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     alternates: { canonical: canonicalUrl(`/news/${slug}`, post.seo.canonical) },
     // Editor-set seo.noindex keeps a published post reachable by link but out of search.
     ...(post.seo.noindex ? { robots: { index: false, follow: true } } : {}),
-    openGraph: {
+    openGraph: await shareCard({
       title: ogTitle(post.seo.title),
       description: post.seo.description,
+      path: `/news/${slug}`,
       type: "article",
-      images: post.seo.ogImage ? [post.seo.ogImage] : post.coverImage ? [post.coverImage] : undefined,
-    },
+      image: post.seo.ogImage || post.coverImage,
+    }),
   };
 }
 

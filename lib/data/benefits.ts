@@ -1,7 +1,7 @@
-import { cache } from "react";
 import { collection, getDocs, limit, query, where } from "firebase/firestore";
 import { requireDb } from "./firestore";
 import type { BenefitDoc, WithId } from "@/lib/types";
+import { cachedContent } from "./contentCache";
 
 const COLLECTION = "benefits";
 
@@ -65,19 +65,8 @@ async function getBenefitsBySlugsUncached(slugs: string[]): Promise<WithId<Benef
   return all.filter((benefit) => slugs.includes(benefit.slug));
 }
 
-/*
- * Reads are memoised per request with React's `cache()`.
- *
- * A page and its `generateMetadata` run in the same pass and routinely ask for
- * the same document, so an uncached accessor cost two identical round trips on
- * every request. `cache()` collapses those to one.
- *
- * It has to be `cache()` and not `unstable_cache`: the latter serialises what it
- * stores, which strips `.toDate()` off every Firestore Timestamp and breaks
- * every date on the site. This only dedupes within a single render, so
- * documents arrive exactly as Firestore returned them.
- */
-export const getPublishedBenefits = cache(getPublishedBenefitsUncached);
-export const getBenefitBySlug = cache(getBenefitBySlugUncached);
-export const getPublishedBenefitSlugs = cache(getPublishedBenefitSlugsUncached);
-export const getBenefitsBySlugs = cache(getBenefitsBySlugsUncached);
+/* Cached across requests until content is published; see contentCache.ts. */
+export const getPublishedBenefits = cachedContent("getPublishedBenefits", getPublishedBenefitsUncached);
+export const getBenefitBySlug = cachedContent("getBenefitBySlug", getBenefitBySlugUncached);
+export const getPublishedBenefitSlugs = cachedContent("getPublishedBenefitSlugs", getPublishedBenefitSlugsUncached);
+export const getBenefitsBySlugs = cachedContent("getBenefitsBySlugs", getBenefitsBySlugsUncached);

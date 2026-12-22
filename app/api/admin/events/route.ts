@@ -1,9 +1,9 @@
 import "server-only";
 
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
 import { requireApiRole, CONTENT_ROLES } from "@/lib/auth/requireApiRole";
 import { getStoredEventBanner, saveStoredEventBanner } from "@/lib/data/eventBannerStorage";
+import { revalidatePublicContent } from "@/lib/data/contentCache";
 
 export async function GET(request: NextRequest) {
   try {
@@ -26,9 +26,7 @@ export async function POST(request: NextRequest) {
     const payload = await request.json();
     const config = await saveStoredEventBanner(payload);
 
-    revalidatePath("/");
-    revalidatePath("/events");
-    revalidatePath("/", "layout");
+    revalidatePublicContent();
 
     return NextResponse.json({ ok: true, config });
   } catch (error) {

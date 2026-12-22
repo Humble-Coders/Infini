@@ -43,6 +43,19 @@ declare global {
   }
 }
 
+/** Google's standard gtag setup, as code rather than an inline script the security policy would block. */
+function startAnalytics(measurementId: string) {
+  if (window.gtag) return;
+  const queue = (window.dataLayer = window.dataLayer ?? []);
+  window.gtag = function gtag() {
+    // gtag.js only reads real `arguments` objects from the queue, not arrays.
+    // eslint-disable-next-line prefer-rest-params
+    queue.push(arguments);
+  };
+  window.gtag("js", new Date());
+  window.gtag("config", measurementId);
+}
+
 /** Records a conversion if, and only if, the visitor allowed analytics. */
 export function trackEvent(name: string, params: Record<string, string> = {}) {
   if (readChoice() === "granted") window.gtag?.("event", name, params);
@@ -92,12 +105,11 @@ export function CookieConsent({ message }: { message?: string }) {
   return (
     <>
       {current === "granted" && (
-        <>
-          <Script src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`} strategy="afterInteractive" />
-          <Script id="ga-init" strategy="afterInteractive">
-            {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.gtag=gtag;gtag('js',new Date());gtag('config',${JSON.stringify(measurementId)});`}
-          </Script>
-        </>
+        <Script
+          src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`}
+          strategy="afterInteractive"
+          onReady={() => startAnalytics(measurementId)}
+        />
       )}
 
       {showBanner && (

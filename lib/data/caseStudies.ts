@@ -1,4 +1,3 @@
-import { cache } from "react";
 import type { CaseStudyDoc, WithId } from "@/lib/types";
 import {
   getStoredPublishedCaseStudies,
@@ -6,6 +5,7 @@ import {
   getStoredCaseStudiesByIndustry,
   getStoredPublishedCaseStudySlugs,
 } from "./caseStudiesStorage";
+import { cachedContent } from "./contentCache";
 
 /** All published case studies, newest first. */
 async function getPublishedCaseStudiesUncached(): Promise<WithId<CaseStudyDoc>[]> {
@@ -47,14 +47,8 @@ async function getPublishedCaseStudySlugsUncached(): Promise<string[]> {
   }
 }
 
-/*
- * Reads are memoised per request with React's `cache()`.
- *
- * A page and its `generateMetadata` run in the same pass and routinely ask for
- * the same document, so an uncached accessor cost two identical round trips on
- * every request. `cache()` collapses those to one.
- */
-export const getPublishedCaseStudies = cache(getPublishedCaseStudiesUncached);
-export const getCaseStudyBySlug = cache(getCaseStudyBySlugUncached);
-export const getCaseStudiesByIndustry = cache(getCaseStudiesByIndustryUncached);
-export const getPublishedCaseStudySlugs = cache(getPublishedCaseStudySlugsUncached);
+/* Cached across requests until content is published; see contentCache.ts. */
+export const getPublishedCaseStudies = cachedContent("getPublishedCaseStudies", getPublishedCaseStudiesUncached);
+export const getCaseStudyBySlug = cachedContent("getCaseStudyBySlug", getCaseStudyBySlugUncached);
+export const getCaseStudiesByIndustry = cachedContent("getCaseStudiesByIndustry", getCaseStudiesByIndustryUncached);
+export const getPublishedCaseStudySlugs = cachedContent("getPublishedCaseStudySlugs", getPublishedCaseStudySlugsUncached);

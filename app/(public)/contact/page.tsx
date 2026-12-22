@@ -7,31 +7,26 @@ import { getPublishedIndustries } from "@/lib/data/industries";
 import { getSettings } from "@/lib/data/settings";
 import { INFINI_CONTACT } from "@/lib/constants/contact";
 import { canonicalUrl, ogTitle, pageTitle } from "@/lib/seo";
+import { shareCard } from "@/lib/shareCard";
 import type { TeaserCopy } from "@/lib/types";
-
-/*
- * ISR window. Without this the route re-renders and re-reads Firestore on
- * every request, so returning to a page costs the same round trips as
- * arriving the first time. Publishing should still revalidate the path for
- * an immediate update; this is the floor, not the mechanism.
- */
-export const revalidate = 600;
 
 const COPY = {
   title: "Contact Us",
   description: "Get in touch with INFINI engineers for your surface finishing requirements.",
 };
 
-export const metadata: Metadata = {
-  title: pageTitle(COPY.title),
-  description: COPY.description,
-  // Without its own openGraph block this page inherited the root layout's,
-  // so sharing /contact or /request-a-quote surfaced the home page's title.
-  openGraph: { title: ogTitle(COPY.title), description: COPY.description, type: "website" },
-  // Also re-exported by /request-a-quote, which is the same page: both declare
-  // /contact as canonical so search engines index one URL, not two.
-  alternates: { canonical: canonicalUrl("/contact") },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: pageTitle(COPY.title),
+    description: COPY.description,
+    // Without its own openGraph block this page inherited the root layout's,
+    // so sharing /contact or /request-a-quote surfaced the home page's title.
+    openGraph: await shareCard({ title: ogTitle(COPY.title), description: COPY.description, path: "/contact" }),
+    // Also re-exported by /request-a-quote, which is the same page: both declare
+    // /contact as canonical so search engines index one URL, not two.
+    alternates: { canonical: canonicalUrl("/contact") },
+  };
+}
 
 export default async function ContactPage() {
   const [page, industries, settings] = await Promise.all([

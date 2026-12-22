@@ -10,15 +10,7 @@ import { HERO_IMAGERY } from "@/lib/constants/heroImagery";
 import { TrustSection } from "@/components/sections/home/TrustSection";
 import { getPublishedBenefits } from "@/lib/data/benefits";
 import { canonicalUrl, ogTitle, pageTitle } from "@/lib/seo";
-
-
-/*
- * ISR window. Without this the route re-renders and re-reads Firestore on
- * every request, so returning to a page costs the same round trips as
- * arriving the first time. Publishing should still revalidate the path for
- * an immediate update; this is the floor, not the mechanism.
- */
-export const revalidate = 600;
+import { shareCard } from "@/lib/shareCard";
 
 const COPY = {
   eyebrow: "What MMP changes",
@@ -26,12 +18,14 @@ const COPY = {
   body: "Each page below starts with how a component actually fails, in the terms an engineer would use, and only then explains what the treatment changes about it.",
 };
 
-export const metadata: Metadata = {
-  title: pageTitle("What MMP Changes"),
-  description: COPY.body,
-  alternates: { canonical: canonicalUrl("/benefits") },
-  openGraph: { title: ogTitle("What MMP Changes"), description: COPY.body, type: "website" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: pageTitle("What MMP Changes"),
+    description: COPY.body,
+    alternates: { canonical: canonicalUrl("/benefits") },
+    openGraph: await shareCard({ title: ogTitle("What MMP Changes"), description: COPY.body, path: "/benefits" }),
+  };
+}
 
 export default async function BenefitsIndexPage() {
   const benefits = await getPublishedBenefits();

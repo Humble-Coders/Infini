@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { canonicalUrl } from "@/lib/seo";
+import { shareCard } from "@/lib/shareCard";
 import Link from "next/link";
 import { Download, ShieldCheck } from "lucide-react";
 import { Container } from "@/components/ui/container";
@@ -8,31 +9,20 @@ import { HERO_IMAGERY } from "@/lib/constants/heroImagery";
 import { Marquee } from "@/components/ui/marquee";
 import { getActiveCertifications } from "@/lib/data/certifications";
 
-
-/*
- * ISR window. Without this the route re-renders and re-reads Firestore on
- * every request, so returning to a page costs the same round trips as
- * arriving the first time. Publishing should still revalidate the path for
- * an immediate update; this is the floor, not the mechanism.
- */
-export const revalidate = 600;
-
 const COPY = {
   eyebrow: "Certifications",
   heading: "Certified, documented, and available to verify.",
   body: "Every certificate INFINI holds, current and downloadable, for your supplier file or your own quality system.",
 };
 
-export const metadata: Metadata = {
-  title: "Certifications",
-  description: COPY.body,
-  openGraph: {
-    title: "Certifications | INFINI",
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: "Certifications",
     description: COPY.body,
-    type: "website",
-  },
-  alternates: { canonical: canonicalUrl("/certifications") },
-};
+    openGraph: await shareCard({ title: "Certifications | INFINI", description: COPY.body, path: "/certifications" }),
+    alternates: { canonical: canonicalUrl("/certifications") },
+  };
+}
 
 function formatDate(timestamp: { toDate(): Date }): string {
   return timestamp.toDate().toLocaleDateString("en-IN", { year: "numeric", month: "long", day: "numeric" });

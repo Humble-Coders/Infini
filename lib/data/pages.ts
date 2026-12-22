@@ -1,7 +1,7 @@
-import { cache } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { requireDb } from "./firestore";
 import type { PageDoc, PageId, PageSection } from "@/lib/types";
+import { cachedContent } from "./contentCache";
 
 const COLLECTION = "pages";
 
@@ -48,16 +48,5 @@ export function getContentBlocks(
     );
 }
 
-/*
- * Reads are memoised per request with React's `cache()`.
- *
- * A page and its `generateMetadata` run in the same pass and routinely ask for
- * the same document, so an uncached accessor cost two identical round trips on
- * every request. `cache()` collapses those to one.
- *
- * It has to be `cache()` and not `unstable_cache`: the latter serialises what it
- * stores, which strips `.toDate()` off every Firestore Timestamp and breaks
- * every date on the site. This only dedupes within a single render, so
- * documents arrive exactly as Firestore returned them.
- */
-export const getPage = cache(getPageUncached);
+/* Cached across requests until content is published; see contentCache.ts. */
+export const getPage = cachedContent("getPage", getPageUncached);

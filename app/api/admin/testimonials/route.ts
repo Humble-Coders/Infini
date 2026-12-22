@@ -1,7 +1,6 @@
 import "server-only";
 
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
 import { requireApiRole, CONTENT_ROLES } from "@/lib/auth/requireApiRole";
 import {
   getStoredTestimonials,
@@ -9,6 +8,7 @@ import {
   deleteStoredTestimonial,
 } from "@/lib/data/testimonialsStorage";
 import type { TestimonialDoc, WithId } from "@/lib/types";
+import { revalidatePublicContent } from "@/lib/data/contentCache";
 
 export async function GET(request: NextRequest) {
   try {
@@ -51,8 +51,7 @@ export async function POST(request: NextRequest) {
 
     const saved = await saveStoredTestimonial(dataToSave);
 
-    // Instantly invalidate public ISR caches so changes appear globally across India, Australia, etc.
-    revalidatePath("/");
+    revalidatePublicContent();
 
     return NextResponse.json({ ok: true, id: docId, testimonial: saved });
   } catch (error) {
@@ -74,7 +73,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     await deleteStoredTestimonial(id);
-    revalidatePath("/");
+    revalidatePublicContent();
 
     return NextResponse.json({ ok: true });
   } catch (error) {

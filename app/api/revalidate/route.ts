@@ -2,13 +2,13 @@ import "server-only";
 
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePublicContent } from "@/lib/data/contentCache";
 import { clientIp, isRateLimited } from "@/lib/rateLimit";
 
 /**
  * Called by the admin dashboard (a separate deployment) after every content
  * write. Marks the whole public tree stale so the edit is live on the next
- * request instead of after the 10-minute ISR window. Content shows up on many
+ * request instead of after the 10-minute content cache window. Content shows up on many
  * routes (industry names feed the nav, ticker and forms; settings feed every
  * footer), so per-path bookkeeping isn't worth the drift risk on a site this size.
  *
@@ -41,7 +41,6 @@ export async function POST(request: NextRequest) {
   ) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  revalidatePath("/", "layout");
-  revalidatePath("/sitemap.xml");
+  revalidatePublicContent();
   return NextResponse.json({ ok: true, revalidatedAt: new Date().toISOString() });
 }

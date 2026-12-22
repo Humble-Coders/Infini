@@ -206,7 +206,9 @@ export async function getStoredArticles(): Promise<StoredArticle[]> {
       // An empty collection is a real answer in production, never a cue for demo data.
       return [];
     } catch (err) {
-      console.warn("[newsStorage] Production Firestore read fallback:", err);
+      console.error("[newsStorage] Production Firestore read failed:", err);
+      // Never stand in demo content on the live site: show nothing instead.
+      return [];
     }
   }
 

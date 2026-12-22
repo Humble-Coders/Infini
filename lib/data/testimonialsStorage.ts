@@ -59,7 +59,9 @@ export async function getStoredTestimonials(): Promise<WithId<TestimonialDoc>[]>
       // An empty collection is a real answer in production, never a cue for demo data.
       return [];
     } catch (err) {
-      console.warn("[testimonialsStorage] Production Firestore read fallback:", err);
+      console.error("[testimonialsStorage] Production Firestore read failed:", err);
+      // Never stand in demo content on the live site: show nothing instead.
+      return [];
     }
   }
 
@@ -119,7 +121,9 @@ export async function getStoredPublishedTestimonials(): Promise<WithId<Testimoni
       // An empty collection is a real answer in production, never a cue for demo data.
       return [];
     } catch (err) {
-      console.warn("[testimonialsStorage] Production Firestore published query fallback:", err);
+      console.error("[testimonialsStorage] Production Firestore published query failed:", err);
+      // Never stand in demo content on the live site: show nothing instead.
+      return [];
     }
   }
 

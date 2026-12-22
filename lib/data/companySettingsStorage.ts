@@ -82,6 +82,7 @@ export async function getStoredCompanySettings(): Promise<CompanySettings> {
           cookieBannerEnabled: data.cookieBanner?.enabled ?? DEFAULT_SETTINGS.cookieBannerEnabled,
           logoUrl: data.branding?.logoUrl || DEFAULT_SETTINGS.logoUrl,
           brochureUrl: data.branding?.brochureUrl || DEFAULT_SETTINGS.brochureUrl,
+          shareImageUrl: data.defaultSeo?.ogImage || undefined,
           nav: navLinks(data.nav),
           footerLegalLinks: navLinks(data.footerLegalLinks),
         };
@@ -123,6 +124,7 @@ export async function getStoredCompanySettings(): Promise<CompanySettings> {
           cookieBannerEnabled: data.cookieBanner?.enabled ?? DEFAULT_SETTINGS.cookieBannerEnabled,
           logoUrl: data.branding?.logoUrl || DEFAULT_SETTINGS.logoUrl,
           brochureUrl: data.branding?.brochureUrl || DEFAULT_SETTINGS.brochureUrl,
+          shareImageUrl: data.defaultSeo?.ogImage || undefined,
           nav: navLinks(data.nav),
           footerLegalLinks: navLinks(data.footerLegalLinks),
         };
@@ -173,7 +175,8 @@ export async function getStoredSettingsDoc(): Promise<SettingsDoc> {
       description: s.metaDescription,
       ogTitle: s.metaTitle,
       ogDescription: s.metaDescription,
-      ogImage: s.logoUrl || "",
+      // Not the logo: a transparent PNG shares as a blank box. Empty means the brand card (lib/shareCard.ts).
+      ogImage: s.shareImageUrl || "",
       canonical: "",
       noindex: false,
     },
