@@ -55,9 +55,10 @@ export async function HomePage() {
   const [page, industries, caseStudies, certifications, testimonials, settings] = await Promise.all([
     getPage("home"),
     getPublishedIndustries(),
-    getPublishedCaseStudies(),
-    getActiveCertifications(),
-    getPublishedTestimonials(),
+    // Unreadable is not the same as none: the section is left out rather than shown as empty.
+    getPublishedCaseStudies().catch(() => null),
+    getActiveCertifications().catch(() => []),
+    getPublishedTestimonials().catch(() => null),
     getSettings(),
   ]);
 
@@ -96,8 +97,8 @@ export async function HomePage() {
           industriesCount={industries.length}
           showCertifications={false}
         />
-        <ProvenWork copy={caseStudiesTeaser} caseStudies={caseStudies} industries={industries} />
-        <Testimonials copy={testimonialsTeaser} testimonials={testimonials} />
+        {caseStudies && <ProvenWork copy={caseStudiesTeaser} caseStudies={caseStudies} industries={industries} />}
+        {testimonials && <Testimonials copy={testimonialsTeaser} testimonials={testimonials} />}
         <ContactPanel
           copy={contactTeaser}
           contact={settings.contact}

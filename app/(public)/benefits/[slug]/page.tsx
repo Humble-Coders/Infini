@@ -43,7 +43,7 @@ export default async function BenefitDetailPage({ params }: { params: Promise<{ 
   if (!benefit) notFound();
 
   const [components, allIndustries] = await Promise.all([
-    getComponentTypesBySlugs(benefit.relatedComponentSlugs),
+    getComponentTypesBySlugs(benefit.relatedComponentSlugs).catch(() => []),
     getPublishedIndustries(),
   ]);
   const industries = allIndustries.filter((industry) => benefit.relatedIndustrySlugs.includes(industry.slug));

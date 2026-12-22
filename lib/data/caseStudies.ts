@@ -1,4 +1,3 @@
-import type { CaseStudyDoc, WithId } from "@/lib/types";
 import {
   getStoredPublishedCaseStudies,
   getStoredCaseStudyBySlug,
@@ -7,48 +6,19 @@ import {
 } from "./caseStudiesStorage";
 import { cachedContent } from "./contentCache";
 
+/*
+ * Cached across requests until content is published; see contentCache.ts.
+ *
+ * These throw when Firestore can't be reached and nothing is cached yet. A page
+ * about case studies then fails, so search engines come back later, and a page
+ * that only features them leaves that section out.
+ */
+
 /** All published case studies, newest first. */
-async function getPublishedCaseStudiesUncached(): Promise<WithId<CaseStudyDoc>[]> {
-  try {
-    return await getStoredPublishedCaseStudies();
-  } catch (err) {
-    console.error("[getPublishedCaseStudiesUncached] error:", err);
-    return [];
-  }
-}
-
-/** A single published case study by slug, or null. */
-async function getCaseStudyBySlugUncached(slug: string): Promise<WithId<CaseStudyDoc> | null> {
-  try {
-    return await getStoredCaseStudyBySlug(slug);
-  } catch (err) {
-    console.error("[getCaseStudyBySlugUncached] error:", err);
-    return null;
-  }
-}
-
+export const getPublishedCaseStudies = cachedContent("getPublishedCaseStudies", getStoredPublishedCaseStudies);
+/** A single published case study by slug, or null if there is none. */
+export const getCaseStudyBySlug = cachedContent("getCaseStudyBySlug", getStoredCaseStudyBySlug);
 /** Published case studies cross-linked to a given industry, for that industry's page. */
-async function getCaseStudiesByIndustryUncached(industryId: string): Promise<WithId<CaseStudyDoc>[]> {
-  try {
-    return await getStoredCaseStudiesByIndustry(industryId);
-  } catch (err) {
-    console.error("[getCaseStudiesByIndustryUncached] error:", err);
-    return [];
-  }
-}
-
-/** All published case study slugs, for generateStaticParams. */
-async function getPublishedCaseStudySlugsUncached(): Promise<string[]> {
-  try {
-    return await getStoredPublishedCaseStudySlugs();
-  } catch (err) {
-    console.error("[getPublishedCaseStudySlugsUncached] error:", err);
-    return [];
-  }
-}
-
-/* Cached across requests until content is published; see contentCache.ts. */
-export const getPublishedCaseStudies = cachedContent("getPublishedCaseStudies", getPublishedCaseStudiesUncached);
-export const getCaseStudyBySlug = cachedContent("getCaseStudyBySlug", getCaseStudyBySlugUncached);
-export const getCaseStudiesByIndustry = cachedContent("getCaseStudiesByIndustry", getCaseStudiesByIndustryUncached);
-export const getPublishedCaseStudySlugs = cachedContent("getPublishedCaseStudySlugs", getPublishedCaseStudySlugsUncached);
+export const getCaseStudiesByIndustry = cachedContent("getCaseStudiesByIndustry", getStoredCaseStudiesByIndustry);
+/** All published case study slugs. */
+export const getPublishedCaseStudySlugs = cachedContent("getPublishedCaseStudySlugs", getStoredPublishedCaseStudySlugs);

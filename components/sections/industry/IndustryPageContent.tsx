@@ -60,7 +60,8 @@ export function IndustryPageContent({
 }: {
   industry: WithId<IndustryDoc>;
   certifications: WithId<CertificationDoc>[];
-  caseStudies: WithId<CaseStudyDoc>[];
+  /** Null when they could not be read; the section is then left out. */
+  caseStudies: WithId<CaseStudyDoc>[] | null;
   siblings: WithId<IndustryDoc>[];
 }) {
   const hasCerts = certifications.length > 0;
@@ -250,23 +251,25 @@ export function IndustryPageContent({
       )}
 
       {/* Evidence */}
-      <section data-surface="light" className="bg-background py-24 sm:py-28">
-        <Container className="flex flex-col gap-10">
-          <MonoLabel as="h2">Evidence</MonoLabel>
-          {caseStudies.length === 0 ? (
-            <p className="max-w-2xl border border-dashed border-border px-6 py-10 text-base leading-relaxed text-muted-foreground sm:px-10">
-              Case studies for {industry.name.toLowerCase()} are in progress. Send us a component and we will walk you
-              through comparable work directly, with the measured result.
-            </p>
-          ) : (
-            <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-              {caseStudies.map((caseStudy) => (
-                <CaseStudyCard key={caseStudy.slug} caseStudy={caseStudy} />
-              ))}
-            </div>
-          )}
-        </Container>
-      </section>
+      {caseStudies && (
+        <section data-surface="light" className="bg-background py-24 sm:py-28">
+          <Container className="flex flex-col gap-10">
+            <MonoLabel as="h2">Evidence</MonoLabel>
+            {caseStudies.length === 0 ? (
+              <p className="max-w-2xl border border-dashed border-border px-6 py-10 text-base leading-relaxed text-muted-foreground sm:px-10">
+                Case studies for {industry.name.toLowerCase()} are in progress. Send us a component and we will walk you
+                through comparable work directly, with the measured result.
+              </p>
+            ) : (
+              <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+                {caseStudies.map((caseStudy) => (
+                  <CaseStudyCard key={caseStudy.slug} caseStudy={caseStudy} />
+                ))}
+              </div>
+            )}
+          </Container>
+        </section>
+      )}
 
       <PageTail industries={siblings} related={RELATED} surface="dark" />
     </main>

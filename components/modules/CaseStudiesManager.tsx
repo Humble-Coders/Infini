@@ -14,6 +14,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { AdminSelect } from "@/components/admin/AdminSelect";
+import { adminRequest } from "@/lib/adminRequest";
+import { CASE_STUDY_INDUSTRIES, caseStudyIndustryId, caseStudyIndustryName } from "@/lib/constants/caseStudyIndustries";
 import { uploadAdminFile } from "@/lib/storage/uploadAdminFile";
 import { toast } from "sonner";
 
@@ -22,6 +24,7 @@ export interface CaseStudyItem {
   slug: string;
   title: string;
   industry: string;
+  industryId: string;
   challenge: string;
   solution: string;
   beforeRa: string;
@@ -32,18 +35,29 @@ export interface CaseStudyItem {
   material: string;
   published: boolean;
   sourceUrl?: string;
+  /** Results an imported study describes in words; it has no measurements to edit. */
+  describedResults?: string;
 }
 
 function generateCaseStudyId(): string {
   return `cs-${Date.now()}`;
 }
 
+/** Both industry fields for a stored id or name, so a study always lands on its industry's page. */
+function industryFields(idOrName: string, storedName = idOrName): Pick<CaseStudyItem, "industry" | "industryId"> {
+  const industryId = caseStudyIndustryId(idOrName) || "aerospace";
+  return { industryId, industry: caseStudyIndustryName(industryId) ?? storedName };
+}
+
 type StoredCaseStudyJson = Partial<CaseStudyItem> & {
-  industryId?: string;
-  result?: string;
   results?: Array<{ label?: string; value?: string }>;
   specs?: { material?: string };
 };
+
+function describedResults(cs: StoredCaseStudyJson): string {
+  if (cs.beforeRa || cs.afterRa || cs.toolLifeGain) return "";
+  return (cs.results ?? []).map((r) => `${r.label}: ${r.value}`).join(", ");
+}
 
 /** Admin view of a stored case study (same mapping for page data and refreshes). */
 function toCaseStudyItem(cs: StoredCaseStudyJson): CaseStudyItem {
@@ -51,17 +65,18 @@ function toCaseStudyItem(cs: StoredCaseStudyJson): CaseStudyItem {
     id: cs.id || cs.slug || generateCaseStudyId(),
     slug: cs.slug || cs.id || "",
     title: cs.title || "",
-    industry: cs.industry || (cs.industryId ? cs.industryId.replace(/-/g, " ") : "Aerospace"),
+    ...industryFields(cs.industryId || cs.industry || "", cs.industry),
     challenge: cs.challenge || "",
     solution: cs.solution || "",
-    beforeRa: cs.beforeRa || (cs.results?.[0]?.value ?? ""),
-    afterRa: cs.afterRa || (cs.results?.[1]?.value ?? ""),
-    toolLifeGain: cs.toolLifeGain || (cs.results?.[2]?.value ?? cs.result ?? ""),
+    beforeRa: cs.beforeRa || "",
+    afterRa: cs.afterRa || "",
+    toolLifeGain: cs.toolLifeGain || "",
     beforeImage: cs.beforeImage || "/images/cutting-tool-1.jpg",
     afterImage: cs.afterImage || "/images/cutting-tool-3.webp",
     material: cs.material || cs.specs?.material || "",
     published: typeof cs.published === "boolean" ? cs.published : false,
     sourceUrl: cs.sourceUrl,
+    describedResults: describedResults(cs),
   };
 }
 
@@ -71,7 +86,7 @@ function blankStudy(): CaseStudyItem {
     id: generateCaseStudyId(),
     slug: "",
     title: "",
-    industry: "Aerospace",
+    ...industryFields("aerospace"),
     challenge: "",
     solution: "",
     beforeRa: "",
@@ -90,6 +105,7 @@ export function CaseStudiesManager({ initialCaseStudies }: { initialCaseStudies?
   const [linkedInUrl, setLinkedInUrl] = useState("");
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const beforeFileInputRef = useRef<HTMLInputElement>(null);
   const afterFileInputRef = useRef<HTMLInputElement>(null);
@@ -148,10 +164,10 @@ export function CaseStudiesManager({ initialCaseStudies }: { initialCaseStudies?
       let material = "Inconel 718";
 
       if (lower.includes("medical") || lower.includes("implant") || lower.includes("orthopedic")) {
-        industry = "Medical";
+        industry = "Medical Implants";
         material = "Ti-6Al-4V ELI (Titanium)";
       } else if (lower.includes("gear") || lower.includes("automotive") || lower.includes("transmission")) {
-        industry = "Automotive";
+        industry = "Gears & Transmission";
         material = "16MnCr5 Steel";
       } else if (lower.includes("tool") || lower.includes("carbide") || lower.includes("die") || lower.includes("mold")) {
         industry = "Cutting Tools";
@@ -187,7 +203,7 @@ export function CaseStudiesManager({ initialCaseStudies }: { initialCaseStudies?
           id: generateCaseStudyId(),
           slug: item.slug,
           title: item.title,
-          industry: item.industry,
+          ...industryFields(item.industry),
           challenge: item.challenge,
           solution: item.solution,
           beforeRa: item.beforeRa,
@@ -221,7 +237,7 @@ export function CaseStudiesManager({ initialCaseStudies }: { initialCaseStudies?
       id: `cs-${Date.now()}`,
       slug: title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
       title,
-      industry,
+      ...industryFields(industry),
       challenge: `Component surface required ISO-certified Ra reduction and uniform micro-finishing for ${industry.toLowerCase()} applications.`,
       solution: "MMP precision surface treatment delivered isotropic mirror finish without compromising geometric tolerance.",
       beforeRa: "0.60 µm",
@@ -244,12 +260,12 @@ export function CaseStudiesManager({ initialCaseStudies }: { initialCaseStudies?
       id: `cs-${Date.now()}`,
       slug: `study-${Date.now()}`,
       title: "New Precision Case Study",
-      industry: "Aerospace",
+      ...industryFields("aerospace"),
       challenge: "Describe the initial friction, wear, or surface finish bottleneck...",
       solution: "Describe the MMP surface treatment process and key metallurgical outcomes...",
-      beforeRa: "0.65 µm",
-      afterRa: "0.02 µm",
-      toolLifeGain: "+300% Tool Life",
+      beforeRa: "",
+      afterRa: "",
+      toolLifeGain: "",
       beforeImage: "/images/cutting-tool-1.jpg",
       afterImage: "/images/cutting-tool-3.webp",
       material: "Inconel 718",
@@ -263,42 +279,52 @@ export function CaseStudiesManager({ initialCaseStudies }: { initialCaseStudies?
     if (studies.length === 0) return;
     if (!confirm(`Delete case study "${selected.title}"?`)) return;
     const toDeleteId = selected.id;
-    const remaining = studies.filter((s) => s.id !== toDeleteId);
-    setStudies(remaining);
-    setSelected(remaining[0] ?? blankStudy());
     try {
-      await fetch(`/api/admin/case-studies?id=${encodeURIComponent(toDeleteId)}`, {
-        method: "DELETE",
-      });
+      await adminRequest(`/api/admin/case-studies?id=${encodeURIComponent(toDeleteId)}`, "DELETE");
+      const remaining = studies.filter((s) => s.id !== toDeleteId);
+      setStudies(remaining);
+      setSelected(remaining[0] ?? blankStudy());
       setSyncMessage("Case study deleted");
       setTimeout(() => setSyncMessage(null), 3000);
-    } catch {
-      // rollback or ignore
+    } catch (err) {
+      toast.error("Case study not deleted", { description: (err as Error).message });
     }
   }
 
   async function handleSave() {
-    setSaved(true);
-    setStudies((prev) =>
-      prev.map((s) => (s.id === selected.id ? selected : s))
-    );
+    const submitted = selected;
+    setSaving(true);
+    setSaved(false);
+    setSyncMessage(null);
     try {
-      const res = await fetch("/api/admin/case-studies", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(selected),
-      });
-      const data = await res.json();
-      if (data.ok) {
-        setSyncMessage("Saved & published live!");
-      }
-    } catch {
-      alert("Failed to save changes. Please try again.");
-    } finally {
+      const { caseStudy } = await adminRequest<{ caseStudy: StoredCaseStudyJson & { id: string; slug: string } }>(
+        "/api/admin/case-studies",
+        "POST",
+        submitted
+      );
+      // A new study gets its lasting id from the server; later edits and deletes have to use that one.
+      const stored: CaseStudyItem = {
+        ...submitted,
+        id: caseStudy.id,
+        slug: caseStudy.slug,
+        describedResults: describedResults(caseStudy),
+      };
+      setStudies((prev) =>
+        prev.some((s) => s.id === submitted.id) ? prev.map((s) => (s.id === submitted.id ? stored : s)) : [stored, ...prev]
+      );
+      setSelected((prev) =>
+        prev.id === submitted.id ? { ...prev, id: stored.id, slug: prev.slug || stored.slug, describedResults: stored.describedResults } : prev
+      );
+      setSaved(true);
+      setSyncMessage(submitted.published ? "Saved & published live!" : "Saved as a draft");
       setTimeout(() => {
         setSaved(false);
         setSyncMessage(null);
       }, 3000);
+    } catch (err) {
+      toast.error("Case study not saved", { description: (err as Error).message });
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -338,17 +364,18 @@ export function CaseStudiesManager({ initialCaseStudies }: { initialCaseStudies?
           <button
             type="button"
             onClick={handleSave}
-            className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-foreground shadow-sm hover:bg-accent/90 transition-colors"
+            disabled={saving}
+            className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-foreground shadow-sm hover:bg-accent/90 disabled:opacity-50 transition-colors"
           >
             {saved ? (
               <>
                 <Check className="size-3.5" />
-                <span>Saved to Site</span>
+                <span>Saved</span>
               </>
             ) : (
               <>
                 <Save className="size-3.5" />
-                <span>Save Changes</span>
+                <span>{saving ? "Saving..." : "Save Changes"}</span>
               </>
             )}
           </button>
@@ -439,7 +466,9 @@ export function CaseStudiesManager({ initialCaseStudies }: { initialCaseStudies?
                 </h3>
                 <div className="mt-2 flex items-center justify-between text-[11px] font-mono text-muted-foreground">
                   <span className="truncate max-w-[140px]">Alloy: {item.material}</span>
-                  <span>Ra: {item.beforeRa} → {item.afterRa}</span>
+                  {(item.beforeRa || item.afterRa) && (
+                    <span>Ra: {item.beforeRa || "n/a"} → {item.afterRa || "n/a"}</span>
+                  )}
                 </div>
               </div>
             ))}
@@ -493,18 +522,16 @@ export function CaseStudiesManager({ initialCaseStudies }: { initialCaseStudies?
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-foreground">Industry Association</label>
                 <AdminSelect
-                  value={selected.industry}
-                  onChange={(val) => setSelected({ ...selected, industry: val })}
+                  value={selected.industryId}
+                  onChange={(val) => {
+                    if (val !== selected.industryId) setSelected({ ...selected, ...industryFields(val) });
+                  }}
                   options={[
-                    { value: "Aerospace", label: "Aerospace" },
-                    { value: "Cutting Tools", label: "Cutting Tools" },
-                    { value: "Medical", label: "Medical Implants" },
-                    { value: "Automotive", label: "Automotive & EV" },
-                    { value: "Forge & Stamping Die", label: "Forge & Stamping Die" },
-                    { value: "Plastic Injection Molds", label: "Plastic Injection Molds" },
-                    { value: "Additive Manufacturing", label: "Additive Manufacturing" },
-                    { value: "Gears & Transmission", label: "Gears & Transmission" },
-                    { value: "Precision Engineering", label: "Precision Engineering" },
+                    ...CASE_STUDY_INDUSTRIES.map(({ id, name }) => ({ value: id, label: name })),
+                    // An older choice without a page stays visible until someone picks a real one.
+                    ...(caseStudyIndustryName(selected.industryId)
+                      ? []
+                      : [{ value: selected.industryId, label: `${selected.industry} (no industry page)` }]),
                   ]}
                 />
               </div>
@@ -545,6 +572,7 @@ export function CaseStudiesManager({ initialCaseStudies }: { initialCaseStudies?
                   type="text"
                   value={selected.beforeRa}
                   onChange={(e) => setSelected({ ...selected, beforeRa: e.target.value })}
+                  placeholder="e.g. 0.65 µm"
                   className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 font-mono text-xs text-foreground"
                 />
               </div>
@@ -558,6 +586,7 @@ export function CaseStudiesManager({ initialCaseStudies }: { initialCaseStudies?
                   type="text"
                   value={selected.afterRa}
                   onChange={(e) => setSelected({ ...selected, afterRa: e.target.value })}
+                  placeholder="e.g. 0.02 µm"
                   className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 font-mono text-xs text-foreground"
                 />
               </div>
@@ -571,9 +600,16 @@ export function CaseStudiesManager({ initialCaseStudies }: { initialCaseStudies?
                   type="text"
                   value={selected.toolLifeGain}
                   onChange={(e) => setSelected({ ...selected, toolLifeGain: e.target.value })}
+                  placeholder="e.g. +300% tool life"
                   className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 font-mono text-xs text-foreground"
                 />
               </div>
+
+              <p className="text-[11px] text-muted-foreground sm:col-span-3">
+                {selected.describedResults
+                  ? `This study shows these results: ${selected.describedResults}. Entering a measurement replaces them.`
+                  : "Leave a measurement blank if it was not taken. Blank ones are not shown on the site."}
+              </p>
             </div>
 
             {/* Challenge & Solution */}

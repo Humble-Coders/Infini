@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { AdminSelect } from "@/components/admin/AdminSelect";
 import type { TestimonialDoc, WithId } from "@/lib/types";
+import { adminRequest } from "@/lib/adminRequest";
 import { uploadAdminFile } from "@/lib/storage/uploadAdminFile";
 import { toast } from "sonner";
 
@@ -110,31 +111,26 @@ export function TestimonialsManager({ initialTestimonials }: { initialTestimonia
       prev.map((t) => (t.id === id ? { ...t, published: newStatus } : t))
     );
     try {
-      await fetch("/api/admin/testimonials", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...item, published: newStatus }),
-      });
+      await adminRequest("/api/admin/testimonials", "POST", { ...item, published: newStatus });
       setSaveMessage(newStatus ? "Published live to site" : "Moved to drafts");
       setTimeout(() => setSaveMessage(null), 3000);
-    } catch {
+    } catch (err) {
       setTestimonials((prev) =>
         prev.map((t) => (t.id === id ? { ...t, published: !newStatus } : t))
       );
+      toast.error("Testimonial status not changed", { description: (err as Error).message });
     }
   };
 
   const handleDelete = async (id: string) => {
     if (!confirm("Are you sure you want to remove this testimonial?")) return;
-    setTestimonials((prev) => prev.filter((item) => item.id !== id));
     try {
-      await fetch(`/api/admin/testimonials?id=${encodeURIComponent(id)}`, {
-        method: "DELETE",
-      });
+      await adminRequest(`/api/admin/testimonials?id=${encodeURIComponent(id)}`, "DELETE");
+      setTestimonials((prev) => prev.filter((item) => item.id !== id));
       setSaveMessage("Testimonial removed");
       setTimeout(() => setSaveMessage(null), 3000);
-    } catch {
-      // ignore
+    } catch (err) {
+      toast.error("Testimonial not deleted", { description: (err as Error).message });
     }
   };
 
@@ -147,28 +143,22 @@ export function TestimonialsManager({ initialTestimonials }: { initialTestimonia
     const payload = { ...formData, id: targetId };
 
     try {
-      const res = await fetch("/api/admin/testimonials", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (data.ok) {
-        if (editingItem) {
-          setTestimonials((prev) =>
-            prev.map((item) => (item.id === targetId ? { ...payload, id: targetId } : item))
-          );
-        } else {
-          setTestimonials((prev) => [...prev, { ...payload, id: targetId }]);
-        }
-        setSaveMessage("Saved & published live!");
-        setTimeout(() => setSaveMessage(null), 3000);
+      await adminRequest("/api/admin/testimonials", "POST", payload);
+      if (editingItem) {
+        setTestimonials((prev) =>
+          prev.map((item) => (item.id === targetId ? { ...payload, id: targetId } : item))
+        );
+      } else {
+        setTestimonials((prev) => [...prev, { ...payload, id: targetId }]);
       }
-    } catch {
-      alert("Failed to save. Please try again.");
+      setSaveMessage(payload.published ? "Saved & published live!" : "Saved as a draft");
+      setTimeout(() => setSaveMessage(null), 3000);
+      setIsModalOpen(false);
+    } catch (err) {
+      // The form stays open, so nothing typed is lost.
+      toast.error("Testimonial not saved", { description: (err as Error).message });
     } finally {
       setSaving(false);
-      setIsModalOpen(false);
     }
   };
 

@@ -122,7 +122,9 @@ export function toTimestamp(val: unknown): FirestoreTimestamp {
     return val as FirestoreTimestamp;
   }
   let date: Date;
-  if (typeof val === "string") {
+  if (val instanceof Date) {
+    date = val;
+  } else if (typeof val === "string") {
     date = new Date(val);
   } else if (typeof val === "number") {
     date = new Date(val);
@@ -207,8 +209,8 @@ export async function getStoredArticles(): Promise<StoredArticle[]> {
       return [];
     } catch (err) {
       console.error("[newsStorage] Production Firestore read failed:", err);
-      // Never stand in demo content on the live site: show nothing instead.
-      return [];
+      // Not an empty list: that would be cached over good pages, and a save would take every item for new.
+      throw err;
     }
   }
 

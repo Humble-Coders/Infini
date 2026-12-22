@@ -60,8 +60,8 @@ export async function getStoredTestimonials(): Promise<WithId<TestimonialDoc>[]>
       return [];
     } catch (err) {
       console.error("[testimonialsStorage] Production Firestore read failed:", err);
-      // Never stand in demo content on the live site: show nothing instead.
-      return [];
+      // Not an empty list: that would be cached over good pages, and a save would take every item for new.
+      throw err;
     }
   }
 
@@ -122,8 +122,8 @@ export async function getStoredPublishedTestimonials(): Promise<WithId<Testimoni
       return [];
     } catch (err) {
       console.error("[testimonialsStorage] Production Firestore published query failed:", err);
-      // Never stand in demo content on the live site: show nothing instead.
-      return [];
+      // Not an empty list: that would be cached over good pages, and a save would take every item for new.
+      throw err;
     }
   }
 

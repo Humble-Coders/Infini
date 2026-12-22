@@ -176,7 +176,7 @@ export async function POST(req: Request) {
       lowerContent.includes("surgical") ||
       lowerContent.includes("13485")
     ) {
-      industry = "Medical";
+      industry = "Medical Implants";
       material = "Ti-6Al-4V ELI (Titanium)";
       beforeRa = "0.38 µm";
       afterRa = "0.02 µm";
@@ -208,7 +208,7 @@ export async function POST(req: Request) {
       lowerContent.includes("engine") ||
       lowerContent.includes("ev")
     ) {
-      industry = "Automotive";
+      industry = "Gears & Transmission";
       material = "Case-Hardened 16MnCr5";
       beforeRa = "0.50 µm";
       afterRa = "0.03 µm";
@@ -224,7 +224,7 @@ export async function POST(req: Request) {
       lowerContent.includes("carbide") ||
       lowerContent.includes("punch")
     ) {
-      industry = "Tooling & Dies";
+      industry = "Forge, Stamping & Die";
       material = "Tungsten Carbide / H13 Steel";
       beforeRa = "0.45 µm";
       afterRa = "0.02 µm";

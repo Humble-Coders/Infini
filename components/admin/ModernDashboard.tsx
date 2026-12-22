@@ -121,9 +121,8 @@ export function ModernDashboard({
 
   const publishedCaseStudiesCount = caseStudies.filter((c) => c.published !== false).length;
   const uniqueIndustriesCount = new Set(caseStudies.map((c) => c.industry)).size;
-  const averageGain = caseStudies[0]?.toolLifeGain
-    ? `Latest result: ${caseStudies[0].toolLifeGain}`
-    : "No results published yet";
+  const latestGain = caseStudies.find((c) => c.toolLifeGain)?.toolLifeGain;
+  const averageGain = latestGain ? `Latest result: ${latestGain}` : "No results published yet";
 
   const reviewsCount = testimonials.length;
 

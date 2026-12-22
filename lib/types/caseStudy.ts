@@ -23,6 +23,7 @@ export interface CaseStudyDoc {
   challenge: string;
   solution: string;
   process: string;
+  /** Blank when no result was entered; pages then leave it out. */
   result: string;
   /** Optional 2-3 qualitative outcome chips for the dossier UI. Falls back to `result` when absent. */
   results?: CaseStudyResult[];

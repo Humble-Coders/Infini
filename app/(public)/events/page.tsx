@@ -214,7 +214,9 @@ function nowMs(): number {
 }
 
 export default async function EventsPage() {
-  const events = await getPublishedEvents();
+  // Unreadable is not the same as none: the calendar is left out rather than shown as empty.
+  const published = await getPublishedEvents().catch(() => null);
+  const events = published ?? [];
   const now = nowMs();
 
   const upcoming = events
@@ -249,39 +251,41 @@ export default async function EventsPage() {
         surface="light"
       />
 
-      <section className="bg-background py-16 sm:py-24">
-        <Container className="flex flex-col gap-10">
-          <div className="flex flex-col gap-6 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
-            <div className="flex max-w-xl flex-col gap-5">
-              <Eyebrow index={2}>Calendar</Eyebrow>
-              <h2 className="text-[clamp(1.6rem,3.2vw,2.5rem)] leading-[1.05] font-semibold tracking-[-0.04em] text-balance text-foreground">
-                Upcoming appearances.
-              </h2>
+      {published && (
+        <section className="bg-background py-16 sm:py-24">
+          <Container className="flex flex-col gap-10">
+            <div className="flex flex-col gap-6 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
+              <div className="flex max-w-xl flex-col gap-5">
+                <Eyebrow index={2}>Calendar</Eyebrow>
+                <h2 className="text-[clamp(1.6rem,3.2vw,2.5rem)] leading-[1.05] font-semibold tracking-[-0.04em] text-balance text-foreground">
+                  Upcoming appearances.
+                </h2>
+              </div>
+              <span className="font-mono text-[10px] tracking-[0.16em] tabular-nums text-muted-foreground uppercase">
+                {upcoming.length} confirmed
+              </span>
             </div>
-            <span className="font-mono text-[10px] tracking-[0.16em] tabular-nums text-muted-foreground uppercase">
-              {upcoming.length} confirmed
-            </span>
-          </div>
 
-          {upcoming.length === 0 ? (
-            <div className="flex max-w-2xl flex-col gap-4">
-              <p className="text-lg leading-relaxed text-foreground">
-                Nothing is on the calendar right now. The next season of shows is being confirmed.
-              </p>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                The circuit below is where we appear when dates are set. A plant visit at Parwanoo is available in the
-                meantime, and it covers the same four stages as a stand visit with the full line behind it.
-              </p>
-            </div>
-          ) : (
-            <ul className="flex flex-col border-t border-border">
-              {upcoming.map((event, index) => (
-                <EventRow key={event.id} event={event} next={index === 0} />
-              ))}
-            </ul>
-          )}
-        </Container>
-      </section>
+            {upcoming.length === 0 ? (
+              <div className="flex max-w-2xl flex-col gap-4">
+                <p className="text-lg leading-relaxed text-foreground">
+                  Nothing is on the calendar right now. The next season of shows is being confirmed.
+                </p>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  The circuit below is where we appear when dates are set. A plant visit at Parwanoo is available in the
+                  meantime, and it covers the same four stages as a stand visit with the full line behind it.
+                </p>
+              </div>
+            ) : (
+              <ul className="flex flex-col border-t border-border">
+                {upcoming.map((event, index) => (
+                  <EventRow key={event.id} event={event} next={index === 0} />
+                ))}
+              </ul>
+            )}
+          </Container>
+        </section>
+      )}
 
       <MarqueeBand text={["Bring a part", "Read the surface", "Scope the cycle", "Leave with a number"]} />
 
