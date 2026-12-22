@@ -1,15 +1,22 @@
 import "server-only";
 
-import { adminDb } from "@/backend/firebase/admin";
 import { PLACEHOLDER_PHOTOS } from "@/lib/constants/placeholderPhotos";
 import type { SitePhotos, SitePhotoValue } from "@/lib/types";
 import { cachedContent } from "./contentCache";
 
-const doc = () => adminDb.collection("settings").doc("sitePhotos");
+/*
+ * Loaded on use, never at the top of the file: every public page reads this
+ * module, and with bad credentials the Admin SDK throws while loading, which
+ * would take the whole site down instead of falling back to the stand-ins.
+ */
+async function photosDoc() {
+  const { adminDb } = await import("@/backend/firebase/admin");
+  return adminDb.collection("settings").doc("sitePhotos");
+}
 
 /** The admin's photos, read live. Throws when Firestore can't be reached. */
 export async function getStoredSitePhotos(): Promise<SitePhotos> {
-  const data = (await doc().get()).data() ?? {};
+  const data = (await (await photosDoc()).get()).data() ?? {};
   // Firestore data is untyped at runtime: only complete entries for known photos count.
   return Object.fromEntries(
     PLACEHOLDER_PHOTOS.flatMap(({ id }) => {
@@ -22,13 +29,13 @@ export async function getStoredSitePhotos(): Promise<SitePhotos> {
 }
 
 export async function saveSitePhoto(id: string, photo: SitePhotoValue): Promise<void> {
-  await doc().set({ [id]: photo }, { merge: true });
+  await (await photosDoc()).set({ [id]: photo }, { merge: true });
 }
 
 /** Back to the stand-in. */
 export async function removeSitePhoto(id: string): Promise<void> {
   const { FieldValue } = await import("firebase-admin/firestore");
-  await doc().set({ [id]: FieldValue.delete() }, { merge: true });
+  await (await photosDoc()).set({ [id]: FieldValue.delete() }, { merge: true });
 }
 
 export const isPlaceholderPhotoId = (id: string) => PLACEHOLDER_PHOTOS.some((photo) => photo.id === id);
