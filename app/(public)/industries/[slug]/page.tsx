@@ -33,8 +33,8 @@ export default async function IndustryDetailPage({ params }: { params: Promise<{
   if (!industry) notFound();
 
   const [caseStudies, certifications, allIndustries] = await Promise.all([
-    getCaseStudiesByIndustry(industry.id),
-    getCertificationsByIds(industry.relatedCertIds),
+    getCaseStudiesByIndustry(industry.id).catch(() => null),
+    getCertificationsByIds(industry.relatedCertIds).catch(() => []),
     getPublishedIndustries(),
   ]);
 

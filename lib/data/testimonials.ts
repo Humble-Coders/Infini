@@ -1,17 +1,9 @@
-import type { TestimonialDoc, WithId } from "@/lib/types";
 import { getStoredPublishedTestimonials } from "./testimonialsStorage";
 import { cachedContent } from "./contentCache";
 
-/** All published testimonials, in display order. */
-async function getPublishedTestimonialsUncached(): Promise<WithId<TestimonialDoc>[]> {
-  try {
-    return await getStoredPublishedTestimonials();
-  } catch (err) {
-    console.error("[getPublishedTestimonialsUncached] error:", err);
-    return [];
-  }
-}
-
-/* Cached across requests until content is published; see contentCache.ts. */
-export const getPublishedTestimonials = cachedContent("getPublishedTestimonials", getPublishedTestimonialsUncached);
-
+/**
+ * All published testimonials, in display order. Cached across requests until
+ * content is published (see contentCache.ts); throws when Firestore can't be
+ * reached and nothing is cached yet.
+ */
+export const getPublishedTestimonials = cachedContent("getPublishedTestimonials", getStoredPublishedTestimonials);

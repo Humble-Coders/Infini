@@ -21,6 +21,21 @@ const CONTENT_TAG = "public-content";
  */
 const MAX_AGE_SECONDS = process.env.VERCEL ? 600 : 60;
 
+/** Firestore retries for about 45 seconds before it gives up. No visitor should wait that long. */
+const READ_TIMEOUT_MS = 10_000;
+
+async function withTimeout<Result>(name: string, read: Promise<Result>): Promise<Result> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${name}: no answer in ${READ_TIMEOUT_MS / 1000} seconds`)), READ_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([read, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Vercel keeps this cache across deploys; keying it by release stops new code reading old shapes. */
 const RELEASE = process.env.VERCEL_GIT_COMMIT_SHA ?? "local";
 
@@ -59,6 +74,10 @@ function unpack(value: unknown): unknown {
  * Wraps a read of published content in the shared cache, plus React's
  * per-request `cache()` so a page and its `generateMetadata` share one lookup.
  * `name` must be unique per accessor. Development always reads live.
+ *
+ * `read` has to throw when it fails. A failure is never cached: visitors keep
+ * getting the last good answer, and only without one does the error reach the
+ * page. Returning an empty list instead would replace the good answer.
  */
 export function cachedContent<Args extends unknown[], Result>(
   name: string,
@@ -66,7 +85,7 @@ export function cachedContent<Args extends unknown[], Result>(
 ): (...args: Args) => Promise<Result> {
   if (process.env.NODE_ENV !== "production") return cache(read);
 
-  const stored = unstable_cache(async (...args: Args) => pack(await read(...args)), [CONTENT_TAG, RELEASE, name], {
+  const stored = unstable_cache(async (...args: Args) => pack(await withTimeout(name, read(...args))), [CONTENT_TAG, RELEASE, name], {
     revalidate: MAX_AGE_SECONDS,
     tags: [CONTENT_TAG],
   });

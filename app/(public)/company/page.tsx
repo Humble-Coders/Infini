@@ -56,7 +56,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CompanyPage() {
-  const [page, certifications] = await Promise.all([getPage("company"), getActiveCertifications()]);
+  const [page, certifications] = await Promise.all([
+    getPage("company"),
+    // Unreadable: the count and the section are left out.
+    getActiveCertifications().catch(() => []),
+  ]);
 
   const hero = getSection<HeroCopy>(page, "hero");
   const facts = getSection<FactsCopy>(page, "facts");
@@ -71,7 +75,7 @@ export default async function CompanyPage() {
         body={hero?.body}
         stats={[
           { label: "Facility", value: "Parwanoo" },
-          { label: "Certifications", value: String(certifications.length) },
+          ...(certifications.length > 0 ? [{ label: "Certifications", value: String(certifications.length) }] : []),
         ]}
         image={HERO_IMAGERY.company.src}
         imageAlt={HERO_IMAGERY.company.alt}

@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
-import type { CaseStudyDoc, CaseStudyResult, CaseStudySpecs, FirestoreTimestamp, WithId } from "@/lib/types";
+import { caseStudyIndustryId, caseStudyIndustryName } from "@/lib/constants/caseStudyIndustries";
+import type { CaseStudyDoc, CaseStudyResult, CaseStudySpecs, FirestoreTimestamp, SeoMap, WithId } from "@/lib/types";
 
 export interface StoredCaseStudy {
   id: string;
@@ -25,15 +26,7 @@ export interface StoredCaseStudy {
   publishedAt?: string | FirestoreTimestamp;
   createdAt?: string;
   sourceUrl?: string;
-  seo?: {
-    title: string;
-    description: string;
-    ogTitle: string;
-    ogDescription: string;
-    ogImage: string;
-    canonical: string;
-    noindex: boolean;
-  };
+  seo?: SeoMap;
 }
 
 export const INITIAL_CASE_STUDIES: StoredCaseStudy[] = [
@@ -273,7 +266,9 @@ export function toTimestamp(val: unknown): FirestoreTimestamp {
     return val as FirestoreTimestamp;
   }
   let date: Date;
-  if (typeof val === "string") {
+  if (val instanceof Date) {
+    date = val;
+  } else if (typeof val === "string") {
     date = new Date(val);
   } else if (typeof val === "number") {
     date = new Date(val);
@@ -292,20 +287,38 @@ export function toTimestamp(val: unknown): FirestoreTimestamp {
   };
 }
 
-export function caseStudyToDoc(item: StoredCaseStudy): WithId<CaseStudyDoc> {
-  const industryId =
-    item.industryId ||
-    item.industry?.toLowerCase().replace(/[^a-z0-9]+/g, "-") ||
-    "aerospace";
+/** Search and share text for a study nobody wrote any for. */
+function defaultSeo(cs: Pick<StoredCaseStudy, "title" | "challenge">) {
+  return {
+    title: `${cs.title} | Case Study | INFINI`,
+    description: cs.challenge || cs.title,
+    ogTitle: cs.title,
+    ogDescription: cs.challenge || cs.title,
+  };
+}
 
-  const results: CaseStudyResult[] =
-    item.results && item.results.length > 0
-      ? item.results
-      : [
-          { label: "Before Ra", value: item.beforeRa || "0.60 µm", direction: "down" },
-          { label: "Finished Ra", value: item.afterRa || "0.02 µm", direction: "up" },
-          { label: "Tool Life / Gain", value: item.toolLifeGain || "+280%", direction: "check" },
-        ];
+/** The study's search and share text after an edit: text written for it stays, copied text follows a new title or challenge. */
+function savedSeo(next: StoredCaseStudy, existing: StoredCaseStudy | undefined): SeoMap {
+  const text = defaultSeo(next);
+  if (existing?.seo) {
+    const changed = existing.title !== next.title || existing.challenge !== next.challenge;
+    const copied = changed ? [existing.title, existing.challenge, ...Object.values(defaultSeo(existing))] : [];
+    for (const key of Object.keys(text) as (keyof typeof text)[]) {
+      const stored = existing.seo[key];
+      if (stored && !copied.includes(stored)) text[key] = stored;
+    }
+  }
+  return {
+    ...text,
+    ogImage: next.afterImage || "",
+    canonical: `/case-studies/${next.slug}`,
+    noindex: !next.published,
+  };
+}
+
+export function caseStudyToDoc(item: StoredCaseStudy): WithId<CaseStudyDoc> {
+  const industryId = caseStudyIndustryId(item.industryId || item.industry) || "aerospace";
+  const seo = defaultSeo(item);
 
   const dateObj = item.createdAt ? new Date(item.createdAt) : new Date();
   const validDate = isNaN(dateObj.getTime()) ? new Date() : dateObj;
@@ -318,24 +331,25 @@ export function caseStudyToDoc(item: StoredCaseStudy): WithId<CaseStudyDoc> {
     challenge: item.challenge,
     solution: item.solution,
     process: item.process || item.solution || "Controlled MMP precision micro-finishing.",
-    result: item.result || item.toolLifeGain || "Surface roughness improved to mirror finish.",
-    results,
+    // Blank when nothing was entered: pages leave the result out rather than state one.
+    result: item.result || item.toolLifeGain || "",
+    results: item.results ?? [],
     beforeImage: item.beforeImage || "/images/cutting-tool-1.jpg",
     afterImage: item.afterImage || "/images/cutting-tool-3.webp",
     gallery: item.gallery || [],
     specs: {
+      ...item.specs,
       material: item.material || item.specs?.material || "Specialty Alloy",
       process: item.specs?.process || "MMP Surface Treatment",
-      duration: item.specs?.duration || "Production Validated",
-      ...item.specs,
+      duration: item.specs?.duration || "",
     },
     published: typeof item.published === "boolean" ? item.published : true,
     publishedAt: toTimestamp(validDate),
     seo: {
-      title: item.seo?.title || `${item.title} | Case Study | INFINI`,
-      description: item.seo?.description || item.challenge || item.title,
-      ogTitle: item.seo?.ogTitle || item.title,
-      ogDescription: item.seo?.ogDescription || item.challenge || item.title,
+      title: item.seo?.title || seo.title,
+      description: item.seo?.description || seo.description,
+      ogTitle: item.seo?.ogTitle || seo.ogTitle,
+      ogDescription: item.seo?.ogDescription || seo.ogDescription,
       ogImage: item.afterImage || "",
       canonical: `/case-studies/${item.slug}`,
       noindex: !item.published,
@@ -360,25 +374,30 @@ export async function getStoredCaseStudies(): Promise<StoredCaseStudy[]> {
       if (!snapshot.empty) {
         return snapshot.docs.map((doc) => {
           const data = doc.data();
+          const industryId = caseStudyIndustryId(data.industryId || data.industry) || "aerospace";
           return {
             id: doc.id,
             slug: data.slug || doc.id,
             title: data.title || "",
-            industry: data.industry || (data.industryId ? data.industryId.replace(/-/g, " ") : "Aerospace"),
-            industryId: data.industryId,
+            industry: caseStudyIndustryName(industryId) || data.industry || industryId.replace(/-/g, " "),
+            industryId,
             challenge: data.challenge || "",
             solution: data.solution || "",
             process: data.process,
             result: data.result,
             results: data.results,
-            beforeRa: data.beforeRa || (data.results?.[0]?.value ?? "0.60 µm"),
-            afterRa: data.afterRa || (data.results?.[1]?.value ?? "0.02 µm"),
-            toolLifeGain: data.toolLifeGain || (data.results?.[2]?.value ?? data.result ?? "+280%"),
+            beforeRa: data.beforeRa || "",
+            afterRa: data.afterRa || "",
+            toolLifeGain: data.toolLifeGain || "",
             beforeImage: data.beforeImage || "/images/cutting-tool-1.jpg",
             afterImage: data.afterImage || "/images/cutting-tool-3.webp",
             material: data.material || data.specs?.material || "Specialty Alloy",
+            specs: data.specs,
+            gallery: data.gallery,
+            seo: data.seo,
             published: typeof data.published === "boolean" ? data.published : true,
-            createdAt: data.createdAt || (data.publishedAt?.toDate ? data.publishedAt.toDate().toISOString() : undefined),
+            // publishedAt first: edits used to overwrite createdAt with the time of the edit.
+            createdAt: data.publishedAt?.toDate ? data.publishedAt.toDate().toISOString() : data.createdAt,
             sourceUrl: data.sourceUrl,
           };
         });
@@ -387,8 +406,8 @@ export async function getStoredCaseStudies(): Promise<StoredCaseStudy[]> {
       return [];
     } catch (err) {
       console.error("[caseStudiesStorage] Production Firestore read failed:", err);
-      // Never stand in demo content on the live site: show nothing instead.
-      return [];
+      // Not an empty list: that would be cached over good pages, and a save would take every item for new.
+      throw err;
     }
   }
 
@@ -482,9 +501,41 @@ export async function saveStoredCaseStudy(payload: Partial<StoredCaseStudy>): Pr
   const id = payload.id && !payload.id.startsWith("cs-") ? payload.id : slug;
   const nowIso = new Date().toISOString();
 
-  const industry = payload.industry || "Aerospace";
-  const industryId =
-    payload.industryId || industry.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const industryId = caseStudyIndustryId(payload.industryId || payload.industry) || "aerospace";
+  const industry = caseStudyIndustryName(industryId) || payload.industry || industryId.replace(/-/g, " ");
+
+  const existingIdx = all.findIndex((cs) => cs.id === id || cs.slug === slug);
+  // Editing keeps the original publish date, so a correction doesn't reorder the list.
+  const existing = existingIdx >= 0 ? all[existingIdx] : undefined;
+  const firstPublished = existing?.createdAt;
+  // A saved study always has a lasting id. Not finding it means someone deleted it meanwhile:
+  // carrying on would bring it back with defaults in place of its stored details.
+  if (process.env.NODE_ENV === "production" && payload.id && !payload.id.startsWith("cs-") && !existing) {
+    throw new Error(`Stored case study "${payload.id}" no longer exists, so it was not saved`);
+  }
+
+  // Only the measurements the editor entered: a published dossier never carries invented numbers.
+  const beforeRa = payload.beforeRa?.trim() || "";
+  const afterRa = payload.afterRa?.trim() || "";
+  const toolLifeGain = payload.toolLifeGain?.trim() || "";
+  const entered = (
+    [
+      { label: "Initial Ra", value: beforeRa, direction: "down" },
+      { label: "Target Ra", value: afterRa, direction: "up" },
+      { label: "Tool Life / Gain", value: toolLifeGain, direction: "check" },
+    ] as CaseStudyResult[]
+  ).filter((r) => r.value !== "");
+  // Imported studies describe their results in words and have no measurements, so the
+  // admin screen can't send those results back: keep them until a measurement replaces them.
+  const isDescriptive = !existing?.beforeRa && !existing?.afterRa && !existing?.toolLifeGain;
+  const describedResults = (isDescriptive && existing?.results) || [];
+  const describedResult = (!existing?.toolLifeGain && existing?.result) || "";
+
+  // The admin screen has no fields for the process text, spec sheet or gallery, so an edit
+  // keeps what is stored. A process that is only a copy of the solution follows the solution.
+  const ownProcess = existing?.process !== existing?.solution ? existing?.process : undefined;
+  const material = payload.material || payload.specs?.material || "Specialty Alloy";
+  const gallery = payload.gallery ?? existing?.gallery;
 
   const fullCaseStudy: StoredCaseStudy = {
     id,
@@ -494,37 +545,25 @@ export async function saveStoredCaseStudy(payload: Partial<StoredCaseStudy>): Pr
     industryId,
     challenge: payload.challenge || "",
     solution: payload.solution || "",
-    process: payload.process || payload.solution || "Controlled MMP precision micro-finishing.",
-    result: payload.toolLifeGain || "",
-    // Only the measurements the editor entered: a published dossier never carries invented numbers.
-    results: (
-      [
-        { label: "Initial Ra", value: payload.beforeRa || "", direction: "down" },
-        { label: "Target Ra", value: payload.afterRa || "", direction: "up" },
-        { label: "Tool Life / Gain", value: payload.toolLifeGain || "", direction: "check" },
-      ] as CaseStudyResult[]
-    ).filter((r) => r.value.trim() !== ""),
-    beforeRa: payload.beforeRa || "",
-    afterRa: payload.afterRa || "",
-    toolLifeGain: payload.toolLifeGain || "",
+    process: payload.process || ownProcess || payload.solution || "",
+    result: toolLifeGain || describedResult,
+    results: entered.length > 0 ? entered : describedResults,
+    beforeRa,
+    afterRa,
+    toolLifeGain,
     beforeImage: payload.beforeImage || "/images/cutting-tool-1.jpg",
     afterImage: payload.afterImage || "/images/cutting-tool-3.webp",
-    material: payload.material || "Specialty Alloy",
-    specs: {
-      material: payload.material || "Specialty Alloy",
-      process: "MMP Surface Treatment",
-      duration: "Validated Production",
-      ...payload.specs,
-    },
+    material,
+    specs: { process: "MMP Surface Treatment", duration: "", ...existing?.specs, ...payload.specs, material },
+    ...(gallery ? { gallery } : {}),
     // Unspecified means draft: nothing goes live without an explicit publish.
     published: typeof payload.published === "boolean" ? payload.published : false,
-    createdAt: payload.createdAt || nowIso,
-    sourceUrl: payload.sourceUrl,
+    createdAt: firstPublished || payload.createdAt || nowIso,
+    // Only LinkedIn imports have one, and Firestore rejects a document holding `undefined`.
+    ...(payload.sourceUrl !== undefined ? { sourceUrl: payload.sourceUrl } : {}),
   };
+  fullCaseStudy.seo = savedSeo(fullCaseStudy, existing);
 
-  const existingIdx = all.findIndex((cs) => cs.id === id || cs.slug === slug);
-  // Editing keeps the original publish date, so a correction doesn't reorder the list.
-  const firstPublished = existingIdx >= 0 ? all[existingIdx].createdAt : undefined;
   let updatedList: StoredCaseStudy[];
 
   if (existingIdx >= 0) {
@@ -532,7 +571,6 @@ export async function saveStoredCaseStudy(payload: Partial<StoredCaseStudy>): Pr
     updatedList[existingIdx] = {
       ...updatedList[existingIdx],
       ...fullCaseStudy,
-      createdAt: updatedList[existingIdx].createdAt || nowIso,
     };
   } else {
     updatedList = [fullCaseStudy, ...all];
@@ -547,15 +585,6 @@ export async function saveStoredCaseStudy(payload: Partial<StoredCaseStudy>): Pr
     const docData = {
       ...fullCaseStudy,
       publishedAt: firstPublished && !Number.isNaN(Date.parse(firstPublished)) ? Timestamp.fromDate(new Date(firstPublished)) : Timestamp.now(),
-      seo: {
-        title: `${fullCaseStudy.title} | Case Study | INFINI`,
-        description: fullCaseStudy.challenge || fullCaseStudy.title,
-        ogTitle: fullCaseStudy.title,
-        ogDescription: fullCaseStudy.challenge || fullCaseStudy.title,
-        ogImage: fullCaseStudy.afterImage || "",
-        canonical: `/case-studies/${fullCaseStudy.slug}`,
-        noindex: !fullCaseStudy.published,
-      },
     };
     await adminDb.collection("caseStudies").doc(id).set(docData, { merge: true });
   } catch (err) {

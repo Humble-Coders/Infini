@@ -40,14 +40,15 @@ export async function removeSitePhoto(id: string): Promise<void> {
 
 export const isPlaceholderPhotoId = (id: string) => PLACEHOLDER_PHOTOS.some((photo) => photo.id === id);
 
-async function getSitePhotosUncached(): Promise<SitePhotos> {
+/* Cached across requests until content is published; see contentCache.ts. */
+const getCachedSitePhotos = cachedContent("getSitePhotos", getStoredSitePhotos);
+
+/** For public pages. The stand-ins show only when Firestore can't be reached and nothing is cached yet. */
+export async function getSitePhotos(): Promise<SitePhotos> {
   try {
-    return await getStoredSitePhotos();
+    return await getCachedSitePhotos();
   } catch (error) {
     console.error("[sitePhotos] could not load, showing stand-ins:", (error as Error)?.message);
     return {};
   }
 }
-
-/** For public pages. */
-export const getSitePhotos = cachedContent("getSitePhotos", getSitePhotosUncached);

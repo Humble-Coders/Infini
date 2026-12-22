@@ -108,12 +108,14 @@ export default async function CaseStudyDetailPage({ params }: { params: Promise<
         </section>
       )}
 
-      <section className="border-b border-border/60 py-16 sm:py-20">
-        <Container className="flex flex-col gap-3">
-          <h2 className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">Result</h2>
-          <p className="max-w-3xl text-sm text-foreground/90 sm:text-base">{caseStudy.result}</p>
-        </Container>
-      </section>
+      {caseStudy.result && (
+        <section className="border-b border-border/60 py-16 sm:py-20">
+          <Container className="flex flex-col gap-3">
+            <h2 className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">Result</h2>
+            <p className="max-w-3xl text-sm text-foreground/90 sm:text-base">{caseStudy.result}</p>
+          </Container>
+        </section>
+      )}
 
       {specEntries.length > 0 && (
         <section className="border-b border-border/60 py-16 sm:py-20">

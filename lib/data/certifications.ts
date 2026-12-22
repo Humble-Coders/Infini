@@ -1,3 +1,4 @@
+import { cache } from "react";
 import {
   addDoc,
   collection,
@@ -9,57 +10,37 @@ import {
   query,
   runTransaction,
   updateDoc,
-  where,
 } from "firebase/firestore";
-import { requireDb } from "./firestore";
+import { readPublished, requireDb } from "./firestore";
 import type { CertificationDoc, WithId } from "@/lib/types";
 
 const COLLECTION = "certifications";
 
-import { buildCertifications } from "@/backend/scripts/content";
 import { cachedContent } from "./contentCache";
 import { hasPlaceholderNumber } from "@/lib/constants/placeholderCertificates";
 
-/** All published certifications, in display order, including expired ones. Used by admin and as the base for public reads. */
-async function getPublishedCertificationsUncached(): Promise<WithId<CertificationDoc>[]> {
+/**
+ * All published certifications, in display order, including expired ones. Cached
+ * across requests until content is published; see contentCache.ts.
+ *
+ * Throws when Firestore can't be reached and nothing is cached. No built-in list
+ * stands in: it could bring back a certificate an admin has taken down.
+ */
+export const getPublishedCertifications = cachedContent("getPublishedCertifications", async () =>
   // Stand-in numbers and dates never reach a page: see `detailsPending`.
-  return (await readPublishedCertifications()).map((cert) =>
+  (await readPublished<CertificationDoc>(COLLECTION)).map((cert) =>
     hasPlaceholderNumber(cert.certificateNumber) ? { ...cert, certificateNumber: "", detailsPending: true } : cert
-  );
-}
-
-async function readPublishedCertifications(): Promise<WithId<CertificationDoc>[]> {
-  try {
-    const snap = await getDocs(
-      query(collection(requireDb(), COLLECTION), where("published", "==", true))
-    );
-    const docs = snap.docs.map((d) => ({ id: d.id, ...(d.data() as CertificationDoc) }));
-    if (docs.length > 0) {
-      return docs.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-    }
-  } catch {
-    // fallback
-  }
-
-  const ts = {
-    fromDate: (date: Date) => ({
-      toDate: () => date,
-      seconds: Math.floor(date.getTime() / 1000),
-      nanoseconds: 0,
-    }),
-  };
-  return buildCertifications(ts) as unknown as WithId<CertificationDoc>[];
-}
+  )
+);
 
 /**
  * Published AND not past `validUntil`, what the public site actually
- * displays. Filtered client-side (not a Firestore range query) so it can
- * share the same `orderBy("order")` index as getPublishedCertifications
- * rather than needing a second composite index for a validUntil range.
+ * displays. Checked on every visit, so a certificate that runs out during an
+ * outage still comes down.
  * See docs/QUESTIONS.md (T12), hiding expired certs is an interim
  * decision pending client confirmation, not a fixed requirement.
  */
-async function getActiveCertificationsUncached(): Promise<WithId<CertificationDoc>[]> {
+export const getActiveCertifications = cache(async (): Promise<WithId<CertificationDoc>[]> => {
   const published = await getPublishedCertifications();
   const now = Date.now();
   return published.filter((cert) => {
@@ -68,13 +49,12 @@ async function getActiveCertificationsUncached(): Promise<WithId<CertificationDo
     const time = cert.validUntil?.toDate ? cert.validUntil.toDate().getTime() : Infinity;
     return time >= now;
   });
-}
+});
 
 /** Active (published + not expired) certifications by document ID, in the order given, for an industry's `relatedCertIds`. */
-async function getCertificationsByIdsUncached(ids: string[]): Promise<WithId<CertificationDoc>[]> {
+export async function getCertificationsByIds(ids: string[]): Promise<WithId<CertificationDoc>[]> {
   if (ids.length === 0) return [];
-  const active = await getActiveCertifications();
-  const byId = new Map(active.map((cert) => [cert.id, cert]));
+  const byId = new Map((await getActiveCertifications()).map((cert) => [cert.id, cert]));
   return ids.map((id) => byId.get(id)).filter((cert): cert is WithId<CertificationDoc> => Boolean(cert));
 }
 
@@ -124,8 +104,3 @@ export async function moveCertification(id: string, direction: "up" | "down"): P
     tx.update(doc(db, COLLECTION, neighbor.id), { order: current.order });
   });
 }
-
-/* Cached across requests until content is published; see contentCache.ts. */
-export const getPublishedCertifications = cachedContent("getPublishedCertifications", getPublishedCertificationsUncached);
-export const getActiveCertifications = cachedContent("getActiveCertifications", getActiveCertificationsUncached);
-export const getCertificationsByIds = cachedContent("getCertificationsByIds", getCertificationsByIdsUncached);

@@ -27,6 +27,9 @@ export const DEFAULT_BANNER_CONFIG: EventBannerConfig = {
   theme: "red",
 };
 
+/** What a stored banner leaves out stays blank on the site, never filled in from the example above. */
+const NO_EVENT = { title: "", location: "", subtitle: "", startDate: "", endDate: "" };
+
 const DATA_DIR = path.join(process.cwd(), "data");
 const FILE_PATH = path.join(DATA_DIR, "eventBanner.json");
 
@@ -70,11 +73,16 @@ export async function getStoredEventBanner(): Promise<EventBannerConfig> {
       if (docSnap.exists) {
         return {
           ...DEFAULT_BANNER_CONFIG,
+          ...NO_EVENT,
           ...(docSnap.data() as Partial<EventBannerConfig>),
         };
       }
+      // Nothing saved yet: the example stays in the admin form, switched off, and is never advertised.
+      return { ...DEFAULT_BANNER_CONFIG, enabled: false };
     } catch (err) {
-      console.warn("[eventBannerStorage] Production Firestore read fallback:", err);
+      console.error("[eventBannerStorage] Production Firestore read failed:", err);
+      // A save merges into what it read, so an example banner must not stand in for the real one.
+      throw err;
     }
   }
 

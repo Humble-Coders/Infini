@@ -119,7 +119,8 @@ const CAPABILITY_ROWS = [
 export default async function CapabilitiesPage() {
   const [page, certifications, settings] = await Promise.all([
     getPage("capabilities"),
-    getActiveCertifications(),
+    // Unreadable: the section is left out.
+    getActiveCertifications().catch(() => []),
     getSettings(),
   ]);
 

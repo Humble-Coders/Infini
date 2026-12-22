@@ -87,8 +87,11 @@ export async function getStoredCompanySettings(): Promise<CompanySettings> {
           footerLegalLinks: navLinks(data.footerLegalLinks),
         };
       }
+      return DEFAULT_SETTINGS;
     } catch (err) {
-      console.warn("[companySettingsStorage] Production Firestore read fallback:", err);
+      console.error("[companySettingsStorage] Production Firestore read failed:", err);
+      // A save merges into what it read, so defaults must not stand in for the real settings.
+      throw err;
     }
   }
 
@@ -149,8 +152,10 @@ function navLinks(value: unknown): NavLink[] | undefined {
  * Retrieve SettingsDoc for public consumer components (SiteShell, Footer, ContactPanel).
  */
 export async function getStoredSettingsDoc(): Promise<SettingsDoc> {
-  const s = await getStoredCompanySettings();
+  return toSettingsDoc(await getStoredCompanySettings());
+}
 
+export function toSettingsDoc(s: CompanySettings): SettingsDoc {
   return {
     contact: {
       email: s.primaryEmail,

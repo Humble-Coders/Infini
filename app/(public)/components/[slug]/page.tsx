@@ -45,7 +45,7 @@ export default async function ComponentTypeDetailPage({ params }: { params: Prom
   if (!type) notFound();
 
   const [benefits, allIndustries] = await Promise.all([
-    getBenefitsBySlugs(type.relatedBenefitSlugs),
+    getBenefitsBySlugs(type.relatedBenefitSlugs).catch(() => []),
     getPublishedIndustries(),
   ]);
   const industries = allIndustries.filter((industry) => type.relatedIndustrySlugs.includes(industry.slug));

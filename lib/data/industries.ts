@@ -1,5 +1,5 @@
-import { collection, doc, getDoc, getDocs, limit, query, where } from "firebase/firestore";
-import { requireDb } from "./firestore";
+import { cache } from "react";
+import { readPublished } from "./firestore";
 import type { IndustryDoc, WithId } from "@/lib/types";
 
 const COLLECTION = "industries";
@@ -36,94 +36,52 @@ const DEMO_HERO_IMAGES: Record<string, string> = {
 import { buildIndustries } from "@/backend/scripts/content";
 import { cachedContent } from "./contentCache";
 
-/** All 7 published industries, in display order. */
-async function getPublishedIndustriesUncached(): Promise<WithId<IndustryDoc>[]> {
-  try {
-    const snap = await getDocs(
-      query(collection(requireDb(), COLLECTION), where("published", "==", true))
-    );
-    const docs = snap.docs.map((d) => {
-      const data = d.data() as IndustryDoc;
-      const heroImage = data.hero?.image || DEMO_HERO_IMAGES[data.slug] || "";
-      return { id: d.id, ...data, hero: { ...data.hero, image: heroImage } };
-    });
-    if (docs.length > 0) {
-      return docs.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-    }
-  } catch {
-    // fallback to built-in content
-  }
-
-  return buildIndustries().map((ind) => ({
-    id: ind.slug,
-    ...ind,
-    hero: { ...ind.hero, image: ind.hero?.image || DEMO_HERO_IMAGES[ind.slug] || "" },
-  })) as WithId<IndustryDoc>[];
+function withHeroImage(industry: WithId<IndustryDoc>): WithId<IndustryDoc> {
+  return { ...industry, hero: { ...industry.hero, image: industry.hero?.image || DEMO_HERO_IMAGES[industry.slug] || "" } };
 }
 
-/** A single published industry by slug, or null if it doesn't exist / isn't published. */
-async function getIndustryBySlugUncached(slug: string): Promise<WithId<IndustryDoc> | null> {
-  try {
-    const snap = await getDocs(
-      query(
-        collection(requireDb(), COLLECTION),
-        where("slug", "==", slug),
-        where("published", "==", true),
-        limit(1)
-      )
-    );
-    const found = snap.docs[0];
-    if (found) {
-      const data = found.data() as IndustryDoc;
-      const heroImage = data.hero?.image || DEMO_HERO_IMAGES[data.slug] || "";
-      return { id: found.id, ...data, hero: { ...data.hero, image: heroImage } };
-    }
-  } catch {
-    // fallback
-  }
-
-  const fallbackList = buildIndustries();
-  const fallback = fallbackList.find((i) => i.slug === slug);
-  if (!fallback) return null;
-  return {
-    id: fallback.slug,
-    ...fallback,
-    hero: { ...fallback.hero, image: fallback.hero?.image || DEMO_HERO_IMAGES[fallback.slug] || "" },
-  } as WithId<IndustryDoc>;
-}
-
-/** All published industry slugs, for generateStaticParams. */
-async function getPublishedIndustrySlugsUncached(): Promise<string[]> {
-  const industries = await getPublishedIndustries();
-  return industries.map((industry) => industry.slug);
-}
-
-/** A published industry by its own document ID, for resolving relatedIndustry-style references. */
-async function getIndustryByIdUncached(id: string): Promise<WithId<IndustryDoc> | null> {
-  try {
-    const snap = await getDoc(doc(requireDb(), COLLECTION, id));
-    if (snap.exists()) {
-      const data = snap.data() as IndustryDoc;
-      if (data.published) {
-        return { id: snap.id, ...data };
-      }
-    }
-  } catch {
-    // fallback to static content when offline/CI
-  }
-
-  const fallbackList = buildIndustries();
-  const fallback = fallbackList.find((i) => i.slug === id);
-  if (!fallback) return null;
-  return {
-    id: fallback.slug,
-    ...fallback,
-    hero: { ...fallback.hero, image: fallback.hero?.image || DEMO_HERO_IMAGES[fallback.slug] || "" },
-  } as WithId<IndustryDoc>;
+/** INFINI's own industry copy, as shipped with the site. */
+function builtInIndustries(): WithId<IndustryDoc>[] {
+  return buildIndustries().map((industry) => withHeroImage({ id: industry.slug, ...industry } as WithId<IndustryDoc>));
 }
 
 /* Cached across requests until content is published; see contentCache.ts. */
-export const getPublishedIndustries = cachedContent("getPublishedIndustries", getPublishedIndustriesUncached);
-export const getIndustryBySlug = cachedContent("getIndustryBySlug", getIndustryBySlugUncached);
-export const getPublishedIndustrySlugs = cachedContent("getPublishedIndustrySlugs", getPublishedIndustrySlugsUncached);
-export const getIndustryById = cachedContent("getIndustryById", getIndustryByIdUncached);
+const getStoredIndustries = cachedContent("getPublishedIndustries", async () =>
+  (await readPublished<IndustryDoc>(COLLECTION)).map(withHeroImage)
+);
+
+/**
+ * All published industries, in display order. The built-in copy stands in until
+ * the database has some, and when it can't be reached with nothing cached yet.
+ */
+export const getPublishedIndustries = cache(async (): Promise<WithId<IndustryDoc>[]> => {
+  try {
+    const stored = await getStoredIndustries();
+    if (stored.length > 0) return stored;
+  } catch (error) {
+    console.error("[industries] could not load, showing the built-in copy:", (error as Error)?.message);
+  }
+  return builtInIndustries();
+});
+
+/*
+ * Single industries come out of the cached list, so in an outage a page nobody
+ * has opened yet still shows the admin's version.
+ */
+
+/** A single industry by slug, or null if there is none. */
+export async function getIndustryBySlug(slug: string): Promise<WithId<IndustryDoc> | null> {
+  const matches = (industry: WithId<IndustryDoc>) => industry.slug === slug;
+  return (await getPublishedIndustries()).find(matches) ?? builtInIndustries().find(matches) ?? null;
+}
+
+/** An industry by its own document ID, for resolving relatedIndustry-style references. */
+export async function getIndustryById(id: string): Promise<WithId<IndustryDoc> | null> {
+  const matches = (industry: WithId<IndustryDoc>) => industry.id === id;
+  return (await getPublishedIndustries()).find(matches) ?? builtInIndustries().find(matches) ?? null;
+}
+
+/** All published industry slugs, for the sitemap. */
+export async function getPublishedIndustrySlugs(): Promise<string[]> {
+  return (await getPublishedIndustries()).map((industry) => industry.slug);
+}

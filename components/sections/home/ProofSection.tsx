@@ -5,6 +5,7 @@ import { CountUp } from "@/components/ui/count-up";
 import type { CertificationDoc, StatsCopy, WithId } from "@/lib/types";
 import { MonoLabel } from "./MonoLabel";
 import { neverExpires } from "@/lib/constants/placeholderCertificates";
+import { cn } from "@/components/ui/utils";
 
 type ParsedStat = { value: number; decimals: number; prefix: string; suffix: string };
 
@@ -56,7 +57,7 @@ export function ProofSection({
       ? stats.items
       : [
           { value: String(industriesCount), label: "Industries served" },
-          { value: String(certifications.length), label: "Active certifications" },
+          ...(certifications.length > 0 ? [{ value: String(certifications.length), label: "Active certifications" }] : []),
           { value: "1", label: "Controlled process" },
         ];
 
@@ -71,7 +72,10 @@ export function ProofSection({
             </p>
           </div>
 
-          <div className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-3 lg:col-span-7">
+          <div className={cn(
+              "grid gap-px overflow-hidden rounded-2xl border border-border bg-border lg:col-span-7",
+              items.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3"
+            )}>
             {items.map((item, index) => {
               const parsed = parseStat(item.value);
               const Icon = STAT_ICONS[index % STAT_ICONS.length] ?? ShieldCheck;

@@ -1,18 +1,27 @@
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDocFromServer } from "firebase/firestore";
 import { requireDb } from "./firestore";
 import type { PageDoc, PageId, PageSection } from "@/lib/types";
 import { cachedContent } from "./contentCache";
 
 const COLLECTION = "pages";
 
-/** A singleton page's content by ID (home, company, capabilities, contact). */
-async function getPageUncached(id: PageId): Promise<PageDoc | null> {
+/* Cached across requests until content is published; see contentCache.ts. */
+const getStoredPage = cachedContent("getPage", async (id: PageId): Promise<PageDoc | null> => {
+  // From the server: offline, plain getDoc can answer from memory. See readPublished().
+  const snap = await getDocFromServer(doc(requireDb(), COLLECTION, id));
+  return snap.exists() ? (snap.data() as PageDoc) : null;
+});
+
+/**
+ * A singleton page's content by ID (home, company, capabilities, contact), or
+ * null when there is none, or it can't be read and nothing is cached yet. Pages
+ * then show their in-code copy.
+ */
+export async function getPage(id: PageId): Promise<PageDoc | null> {
   try {
-    const snap = await getDoc(doc(requireDb(), COLLECTION, id));
-    if (!snap.exists()) return null;
-    return snap.data() as PageDoc;
+    return await getStoredPage(id);
   } catch (error) {
-    console.warn(`[pages] Could not load page "${id}" from Firestore:`, (error as Error)?.message);
+    console.error(`[pages] could not load "${id}", showing its in-code copy:`, (error as Error)?.message);
     return null;
   }
 }
@@ -47,6 +56,3 @@ export function getContentBlocks(
         : { type: "text" as const, heading: s.fields.heading as string, body: s.fields.body as string }
     );
 }
-
-/* Cached across requests until content is published; see contentCache.ts. */
-export const getPage = cachedContent("getPage", getPageUncached);

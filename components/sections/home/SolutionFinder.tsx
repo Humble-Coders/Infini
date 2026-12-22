@@ -70,7 +70,7 @@ export function SolutionFinder({
   const counters = [
     { value: industries.length, label: "Industries" },
     ...editable.map((fact) => ({ value: Number(fact.value) || 0, label: fact.label })),
-    { value: certificationsCount, label: "Certifications" },
+    ...(certificationsCount > 0 ? [{ value: certificationsCount, label: "Certifications" }] : []),
   ];
 
   return (

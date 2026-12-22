@@ -20,6 +20,7 @@ import {
   Check,
 } from "lucide-react";
 import { AdminSelect } from "@/components/admin/AdminSelect";
+import { adminRequest } from "@/lib/adminRequest";
 import { uploadAdminFile } from "@/lib/storage/uploadAdminFile";
 import { toast } from "sonner";
 
@@ -128,29 +129,24 @@ export function NewsBlogManager({ initialArticles }: { initialArticles?: any[] }
       prev.map((a) => (a.id === id ? updated : a))
     );
     try {
-      await fetch("/api/admin/news", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updated),
-      });
+      await adminRequest("/api/admin/news", "POST", updated);
       setSaveMessage(newStatus === "published" ? "Article published live!" : "Moved to drafts");
       setTimeout(() => setSaveMessage(null), 3000);
     } catch (err) {
-      console.error("Failed to toggle status:", err);
+      setArticles((prev) => prev.map((a) => (a.id === id ? target : a)));
+      toast.error("Article status not changed", { description: (err as Error).message });
     }
   };
 
   const handleDelete = async (id: string) => {
     if (confirm("Are you sure you want to delete this technical article?")) {
-      setArticles((prev) => prev.filter((a) => a.id !== id));
       try {
-        await fetch(`/api/admin/news?id=${encodeURIComponent(id)}`, {
-          method: "DELETE",
-        });
+        await adminRequest(`/api/admin/news?id=${encodeURIComponent(id)}`, "DELETE");
+        setArticles((prev) => prev.filter((a) => a.id !== id));
         setSaveMessage("Article removed from repository");
         setTimeout(() => setSaveMessage(null), 3000);
       } catch (err) {
-        console.error("Failed to delete article:", err);
+        toast.error("Article not deleted", { description: (err as Error).message });
       }
     }
   };
@@ -174,32 +170,29 @@ export function NewsBlogManager({ initialArticles }: { initialArticles?: any[] }
     };
 
     try {
-      const res = await fetch("/api/admin/news", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(toSave),
-      });
-      const data = await res.json();
-      if (data.ok && data.article) {
-        const savedItem: NewsArticleItem = {
-          ...toSave,
-          ...data.article,
-          status: data.article.status === "draft" ? "draft" : "published",
-        };
-        if (editingItem) {
-          setArticles((prev) =>
-            prev.map((a) => (a.id === editingItem.id ? savedItem : a))
-          );
-        } else {
-          setArticles((prev) => [savedItem, ...prev]);
-        }
-        setSaveMessage(editingItem ? "Article updated & published live!" : "New article published live!");
-        setTimeout(() => setSaveMessage(null), 3500);
-        setIsModalOpen(false);
+      const { article } = await adminRequest<{ article: NewsArticleItem }>("/api/admin/news", "POST", toSave);
+      const savedItem: NewsArticleItem = {
+        ...toSave,
+        ...article,
+        status: article.status === "draft" ? "draft" : "published",
+      };
+      if (editingItem) {
+        setArticles((prev) =>
+          prev.map((a) => (a.id === editingItem.id ? savedItem : a))
+        );
+      } else {
+        setArticles((prev) => [savedItem, ...prev]);
       }
+      if (savedItem.status === "published") {
+        setSaveMessage(editingItem ? "Article updated & published live!" : "New article published live!");
+      } else {
+        setSaveMessage(editingItem ? "Draft updated" : "New draft saved");
+      }
+      setTimeout(() => setSaveMessage(null), 3500);
+      setIsModalOpen(false);
     } catch (err) {
-      console.error("Failed to save article:", err);
-      alert("Failed to save article. Please try again.");
+      // The form stays open, so nothing typed is lost.
+      toast.error("Article not saved", { description: (err as Error).message });
     } finally {
       setSaving(false);
     }
@@ -683,7 +676,7 @@ export function NewsBlogManager({ initialArticles }: { initialArticles?: any[] }
                   className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-foreground shadow-lg shadow-accent/20 hover:bg-accent/90 disabled:opacity-50"
                 >
                   <Save className="size-3.5" />
-                  <span>{saving ? "Saving..." : editingItem ? "Save Changes" : "Publish Article"}</span>
+                  <span>{saving ? "Saving..." : editingItem ? "Save Changes" : formData.status === "published" ? "Publish Article" : "Save Draft"}</span>
                 </button>
               </div>
             </form>

@@ -1,4 +1,4 @@
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDocFromServer } from "firebase/firestore";
 import { requireDb } from "./firestore";
 import type { FirestoreTimestamp } from "@/lib/types";
 import { cachedContent } from "./contentCache";
@@ -18,16 +18,13 @@ export interface LegalPageDoc {
   updatedAt?: FirestoreTimestamp | null;
 }
 
-async function getLegalPageUncached(id: LegalPageId): Promise<LegalPageDoc | null> {
-  try {
-    const snap = await getDoc(doc(requireDb(), "pages", id));
-    const data = snap.data() as LegalPageDoc | undefined;
-    return data?.kind === "legal" && data.body ? data : null;
-  } catch (error) {
-    console.warn(`[legal] Could not load "${id}":`, (error as Error)?.message);
-    return null;
-  }
-}
-
-/* Cached across requests until content is published; see contentCache.ts. */
-export const getLegalPage = cachedContent("getLegalPage", getLegalPageUncached);
+/**
+ * Null when the page hasn't been written. Throws when Firestore can't be reached
+ * and nothing is cached: an outage must not look like a page that doesn't exist.
+ * Cached across requests until content is published; see contentCache.ts.
+ */
+export const getLegalPage = cachedContent("getLegalPage", async (id: LegalPageId): Promise<LegalPageDoc | null> => {
+  const snap = await getDocFromServer(doc(requireDb(), "pages", id));
+  const data = snap.data() as LegalPageDoc | undefined;
+  return data?.kind === "legal" && data.body ? data : null;
+});
