@@ -9,6 +9,13 @@ const isProduction = process.env.NEXT_PUBLIC_SITE_ENV === "production";
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.resolve(__dirname),
+  // Hosts run a packaged copy holding only the files Next.js finds in use. It
+  // misses the entry file newer Node versions pick for lru-cache, which
+  // firebase-admin 14 needs, and without it nothing can reach the database.
+  outputFileTracingIncludes: {
+    // One level deep on purpose: a "**" search of node_modules runs the build out of memory.
+    "/**": ["./node_modules/lru-cache/dist/esm/node/*", "./node_modules/*/node_modules/lru-cache/dist/esm/node/*"],
+  },
   images: {
     // WebP only: AVIF is a little smaller but several times slower to encode,
     // and on a serverless host with a cold optimizer cache that encode sits in

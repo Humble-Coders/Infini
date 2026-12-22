@@ -40,3 +40,14 @@ jobs:
           key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('app/**', 'components/**', 'lib/**') }}
           restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - run: npm run build
+        env:
+          # Package the build the way App Hosting and Vercel do.
+          NEXT_PRIVATE_STANDALONE: "true"
+      - name: Check the packaged build can load the database library
+        # Hosts run only the files Next.js packaged, so a missed one works
+        # everywhere else and fails live. Copied out of the repo so Node can't
+        # quietly borrow the file from the full node_modules.
+        run: |
+          cp -R .next/standalone "$RUNNER_TEMP/packaged"
+          cd "$RUNNER_TEMP/packaged"
+          node -e "for (const part of ['app', 'auth', 'firestore', 'storage']) require('firebase-admin/' + part)"
