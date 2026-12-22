@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/site/SitePhoto";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { Container } from "@/components/ui/container";

@@ -21,7 +21,10 @@ const COPY = {
 };
 
 export async function generateMetadata(): Promise<Metadata> {
+  const isEmpty = (await getPublishedComponentTypes()).length === 0;
   return {
+    // Nothing to read yet: kept out of search until the first entry is published.
+    ...(isEmpty ? { robots: { index: false, follow: true } } : {}),
     title: pageTitle("Components We Treat"),
     description: COPY.body,
     alternates: { canonical: canonicalUrl("/components") },

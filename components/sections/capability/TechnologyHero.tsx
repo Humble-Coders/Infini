@@ -1,5 +1,5 @@
 import { Container } from "@/components/ui/container";
-import Image from "next/image";
+import Image from "@/components/site/SitePhoto";
 import { HERO_IMAGERY } from "@/lib/constants/heroImagery";
 import { Reveal } from "@/components/ui/reveal";
 import { MonoLabel } from "@/components/sections/home/MonoLabel";

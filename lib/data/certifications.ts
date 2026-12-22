@@ -18,9 +18,17 @@ const COLLECTION = "certifications";
 
 import { buildCertifications } from "@/backend/scripts/content";
 import { cachedContent } from "./contentCache";
+import { hasPlaceholderNumber } from "@/lib/constants/placeholderCertificates";
 
 /** All published certifications, in display order, including expired ones. Used by admin and as the base for public reads. */
 async function getPublishedCertificationsUncached(): Promise<WithId<CertificationDoc>[]> {
+  // Stand-in numbers and dates never reach a page: see `detailsPending`.
+  return (await readPublishedCertifications()).map((cert) =>
+    hasPlaceholderNumber(cert.certificateNumber) ? { ...cert, certificateNumber: "", detailsPending: true } : cert
+  );
+}
+
+async function readPublishedCertifications(): Promise<WithId<CertificationDoc>[]> {
   try {
     const snap = await getDocs(
       query(collection(requireDb(), COLLECTION), where("published", "==", true))
@@ -55,6 +63,8 @@ async function getActiveCertificationsUncached(): Promise<WithId<CertificationDo
   const published = await getPublishedCertifications();
   const now = Date.now();
   return published.filter((cert) => {
+    // A stand-in's expiry date means nothing, so it can't take the certificate down.
+    if (cert.detailsPending) return true;
     const time = cert.validUntil?.toDate ? cert.validUntil.toDate().getTime() : Infinity;
     return time >= now;
   });

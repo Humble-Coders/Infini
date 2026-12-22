@@ -8,6 +8,7 @@ import { PhotoHero } from "@/components/sections/shared/PhotoHero";
 import { HERO_IMAGERY } from "@/lib/constants/heroImagery";
 import { Marquee } from "@/components/ui/marquee";
 import { getActiveCertifications } from "@/lib/data/certifications";
+import { neverExpires } from "@/lib/constants/placeholderCertificates";
 
 const COPY = {
   eyebrow: "Certifications",
@@ -100,9 +101,16 @@ export default async function CertificationsPage() {
                       <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">{cert.description}</p>
                     )}
                     <p className="font-mono text-[11px] tracking-[0.12em] text-muted-foreground uppercase">
-                      {cert.certificateNumber && <>Cert. no. {cert.certificateNumber} · </>}
-                      Issued {formatDate(cert.issuedDate)} · valid to {formatDate(cert.validUntil)}
-                      {isExpiringSoon(cert.validUntil) && (
+                      {cert.detailsPending ? (
+                        "Certificate details on request"
+                      ) : (
+                        <>
+                          {cert.certificateNumber && <>Cert. no. {cert.certificateNumber} · </>}
+                          Issued {formatDate(cert.issuedDate)}
+                          {!neverExpires(cert.validUntil) && <> · valid to {formatDate(cert.validUntil)}</>}
+                        </>
+                      )}
+                      {!cert.detailsPending && isExpiringSoon(cert.validUntil) && (
                         <span className="ml-2 rounded-full bg-accent/20 px-2 py-0.5 text-[10px] font-medium tracking-wide text-accent">
                           Renewing soon
                         </span>

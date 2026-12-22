@@ -15,10 +15,12 @@ export function isAllowedOrigin(request: NextRequest | Request): boolean {
     }
     return true;
   }
-  const host = request.headers.get("host");
+  // Behind Firebase App Hosting, `host` is the internal server and the address the
+  // visitor used arrives as `x-forwarded-host`. Another site can't forge either:
+  // browsers don't let a cross-site form or script set these headers.
+  const ownHosts = [request.headers.get("host"), request.headers.get("x-forwarded-host")?.split(",")[0].trim()];
   try {
-    const originUrl = new URL(origin);
-    return Boolean(host && originUrl.host === host);
+    return ownHosts.includes(new URL(origin).host);
   } catch {
     return false;
   }

@@ -12,6 +12,7 @@ import {
   Newspaper,
   Settings,
   Image as ImageIcon,
+  Images,
   Menu,
   X,
   ExternalLink,
@@ -39,6 +40,7 @@ const TOP_NAV_ITEMS: NavItem[] = [
   { label: "Case Studies", href: "/admin/case-studies", icon: FileText, roles: CONTENT_ROLES },
   { label: "Reviews", href: "/admin/testimonials", icon: MessageSquareQuote, roles: CONTENT_ROLES },
   { label: "Articles", href: "/admin/news", icon: Newspaper, roles: CONTENT_ROLES },
+  { label: "Site Content", href: "/admin/site-content", icon: Images, roles: CONTENT_ROLES },
   { label: "Media", href: "/admin/media", icon: ImageIcon, roles: CONTENT_ROLES },
   { label: "Settings", href: "/admin/settings", icon: Settings, roles: ["superAdmin"] },
 ];

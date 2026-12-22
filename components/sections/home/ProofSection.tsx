@@ -4,6 +4,7 @@ import { Container } from "@/components/ui/container";
 import { CountUp } from "@/components/ui/count-up";
 import type { CertificationDoc, StatsCopy, WithId } from "@/lib/types";
 import { MonoLabel } from "./MonoLabel";
+import { neverExpires } from "@/lib/constants/placeholderCertificates";
 
 type ParsedStat = { value: number; decimals: number; prefix: string; suffix: string };
 
@@ -143,8 +144,10 @@ export function ProofSection({
                     </p>
                   </div>
                   <div className="mt-2 flex items-center justify-between border-t border-border pt-4 font-mono text-[10px] tracking-[0.1em] text-muted-foreground uppercase">
-                    <span>{cert.certificateNumber}</span>
-                    <span>valid to {cert.validUntil.toDate().getFullYear()}</span>
+                    <span>{cert.detailsPending ? "Details on request" : cert.certificateNumber}</span>
+                    {!cert.detailsPending && !neverExpires(cert.validUntil) && (
+                      <span>valid to {cert.validUntil.toDate().getFullYear()}</span>
+                    )}
                   </div>
                 </Link>
               ))}

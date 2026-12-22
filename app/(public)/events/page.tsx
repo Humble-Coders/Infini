@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { canonicalUrl } from "@/lib/seo";
 import { shareCard } from "@/lib/shareCard";
-import Image from "next/image";
+import Image from "@/components/site/SitePhoto";
 import Link from "next/link";
 import { ArrowUpRight, MapPin } from "lucide-react";
 import { Container } from "@/components/ui/container";
