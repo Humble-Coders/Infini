@@ -1,12 +1,12 @@
 import "server-only";
 
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
 import { requireApiRole, SETTINGS_ROLES } from "@/lib/auth/requireApiRole";
 import {
   getStoredCompanySettings,
   saveStoredCompanySettings,
 } from "@/lib/data/companySettingsStorage";
+import { revalidatePublicContent } from "@/lib/data/contentCache";
 
 export async function GET(request: NextRequest) {
   try {
@@ -29,12 +29,7 @@ export async function POST(request: NextRequest) {
     const payload = await request.json();
     const saved = await saveStoredCompanySettings(payload);
 
-    // Instantly invalidate public ISR caches so changes appear globally across India, Australia, etc.
-    revalidatePath("/");
-    revalidatePath("/contact");
-    revalidatePath("/blue");
-    revalidatePath("/capabilities");
-    revalidatePath("/", "layout");
+    revalidatePublicContent();
 
     return NextResponse.json({ ok: true, settings: saved });
   } catch (error) {

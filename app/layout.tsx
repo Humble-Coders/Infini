@@ -6,6 +6,7 @@ import { Toaster } from "sonner";
 import { JsonLd, organizationJsonLd, webSiteJsonLd } from "@/components/seo/JsonLd";
 import { getSettings } from "@/lib/data/settings";
 import { siteUrl } from "@/lib/seo";
+import { servingOrigin, shareCard } from "@/lib/shareCard";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -30,6 +31,13 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+/**
+ * Every page renders per request: its scripts carry the nonce middleware.ts put
+ * in that request's Content-Security-Policy, so a saved copy would be blocked by
+ * the browser. Content still comes from a shared cache (lib/data/contentCache.ts).
+ */
+export const dynamic = "force-dynamic";
+
 const SITE_NAME = "INFINI";
 const FALLBACK_TITLE = `${SITE_NAME} | Precision Surface-Finishing`;
 const FALLBACK_DESCRIPTION =
@@ -51,19 +59,17 @@ export async function generateMetadata(): Promise<Metadata> {
   const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
   const title = text(defaultSeo.title) || FALLBACK_TITLE;
   const description = text(defaultSeo.description) || FALLBACK_DESCRIPTION;
-  const ogImage = text(defaultSeo.ogImage);
 
   return {
-    metadataBase: new URL(siteUrl()),
+    metadataBase: new URL(await servingOrigin()),
     title: { default: title, template: `%s | ${SITE_NAME}` },
     description,
-    openGraph: {
-      siteName: SITE_NAME,
+    openGraph: await shareCard({
       title: text(defaultSeo.ogTitle) || title,
       description: text(defaultSeo.ogDescription) || description,
-      type: "website",
-      ...(ogImage ? { images: [ogImage] } : {}),
-    },
+    }),
+    // Large image card on X; title, text and image come from each page's openGraph.
+    twitter: { card: "summary_large_image" },
   };
 }
 

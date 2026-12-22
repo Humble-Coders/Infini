@@ -8,24 +8,11 @@ import { PhotoHero } from "@/components/sections/shared/PhotoHero";
 import { HERO_IMAGERY } from "@/lib/constants/heroImagery";
 import { AxisCrossLinks } from "@/components/sections/axes/AxisCrossLinks";
 import { Ticker } from "@/components/sections/home/Ticker";
-import { getComponentTypeBySlug, getPublishedComponentTypeSlugs } from "@/lib/data/componentTypes";
+import { getComponentTypeBySlug } from "@/lib/data/componentTypes";
 import { getBenefitsBySlugs } from "@/lib/data/benefits";
 import { getPublishedIndustries } from "@/lib/data/industries";
 import { ogTitle, pageTitle, canonicalUrl } from "@/lib/seo";
-
-
-/*
- * ISR window. Without this the route re-renders and re-reads Firestore on
- * every request, so returning to a page costs the same round trips as
- * arriving the first time. Publishing should still revalidate the path for
- * an immediate update; this is the floor, not the mechanism.
- */
-export const revalidate = 600;
-
-export async function generateStaticParams() {
-  const slugs = await getPublishedComponentTypeSlugs();
-  return slugs.map((slug) => ({ slug }));
-}
+import { shareCard } from "@/lib/shareCard";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -35,11 +22,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: pageTitle(type.seo.title),
     description: type.seo.description || type.summary,
     alternates: { canonical: canonicalUrl(`/components/${slug}`, type.seo.canonical) },
-    openGraph: {
+    openGraph: await shareCard({
       title: ogTitle(type.seo.title),
       description: type.seo.description || type.summary,
-      type: "website",
-    },
+      path: `/components/${slug}`,
+      image: type.seo.ogImage,
+    }),
   };
 }
 

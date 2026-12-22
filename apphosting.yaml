@@ -1,59 +1,92 @@
-# Firebase App Hosting build/runtime config for the staging backend.
-# Public (NEXT_PUBLIC_*) values can be set as plain env vars in the Firebase
-# console or here. Anything secret must be created with
-# `firebase apphosting:secrets:set <name>` and referenced by `secret:` below —
-# never written as a literal `value:` in this file.
+# Firebase App Hosting: the production website (infini.co.in), built from `main`.
 #
-# See docs/INFRA.md for the full list of variables this app expects and how
-# each one is provisioned.
+# The NEXT_PUBLIC_* values below ship to every browser, so they are public by
+# design. Anything secret is referenced by name only and its value lives in
+# Google Secret Manager. Create each one before the first rollout:
+#
+#   firebase apphosting:secrets:set <name> --project infini-f4388
+#
+# See docs/INFRA.md for the full setup, step by step.
 
 runConfig:
+  # 0 costs nothing when idle, but the first visitor after a quiet spell waits
+  # for a cold start. 1 keeps a server warm for a small monthly cost.
   minInstances: 0
+  # Published content is cached per server (lib/data/contentCache.ts), so a few
+  # busy servers serve this site better than many cold ones.
+  maxInstances: 4
+  concurrency: 80
+  cpu: 1
+  memoryMiB: 1024
 
 env:
   - variable: NEXT_PUBLIC_FIREBASE_API_KEY
-    availability:
-      - BUILD
-      - RUNTIME
+    value: "AIzaSyAVreKufQcD4Sq9zzP-sGVS_iXW7psGEjU"
   - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
-    availability:
-      - BUILD
-      - RUNTIME
+    value: "infini-f4388.firebaseapp.com"
   - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
-    availability:
-      - BUILD
-      - RUNTIME
+    value: "infini-f4388"
   - variable: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
-    availability:
-      - BUILD
-      - RUNTIME
+    value: "infini-f4388.firebasestorage.app"
   - variable: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
-    availability:
-      - BUILD
-      - RUNTIME
+    value: "897909801574"
   - variable: NEXT_PUBLIC_FIREBASE_APP_ID
-    availability:
-      - BUILD
-      - RUNTIME
+    value: "1:897909801574:web:27aee1c554f9e44e2ae3a7"
   - variable: NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID
-    availability:
-      - BUILD
-      - RUNTIME
+    value: "G-H2YYL4494J"
+  # "production" lets search engines in and turns on HSTS. Read at build time.
   - variable: NEXT_PUBLIC_SITE_ENV
+    value: production
+  - variable: NEXT_PUBLIC_SITE_URL
+    value: https://infini.co.in
+
+  # Admin panel. The Firebase Admin SDK needs no key here: App Hosting gives it
+  # Application Default Credentials.
+  - variable: ADMIN_EMAIL
+    secret: infini-admin-email
     availability:
-      - BUILD
       - RUNTIME
-  # Admin SDK — server-only, populated via Application Default Credentials on
-  # App Hosting. Only needed as explicit vars for local dev (see .env.example).
-  # - variable: FIREBASE_ADMIN_PROJECT_ID
-  #   secret: firebase-admin-project-id
-  #   availability:
-  #     - RUNTIME
-  # - variable: FIREBASE_ADMIN_CLIENT_EMAIL
-  #   secret: firebase-admin-client-email
-  #   availability:
-  #     - RUNTIME
-  # - variable: FIREBASE_ADMIN_PRIVATE_KEY
-  #   secret: firebase-admin-private-key
+  - variable: ADMIN_PASSWORD
+    secret: infini-admin-password
+    availability:
+      - RUNTIME
+  - variable: ADMIN_SESSION_SECRET
+    secret: infini-admin-session-secret
+    availability:
+      - RUNTIME
+
+  # Enquiry emails. LEAD_NOTIFY_TO is a comma-separated list of inboxes.
+  - variable: SMTP_HOST
+    value: smtp.gmail.com
+    availability:
+      - RUNTIME
+  - variable: SMTP_PORT
+    value: "465"
+    availability:
+      - RUNTIME
+  - variable: SMTP_USER
+    secret: infini-smtp-user
+    availability:
+      - RUNTIME
+  - variable: SMTP_PASS
+    secret: infini-smtp-pass
+    availability:
+      - RUNTIME
+  - variable: LEAD_NOTIFY_TO
+    secret: infini-lead-notify-to
+    availability:
+      - RUNTIME
+  # Base address for the "open in the dashboard" link in those emails.
+  - variable: ADMIN_DASHBOARD_URL
+    value: https://infini.co.in
+    availability:
+      - RUNTIME
+
+  # Optional: reCAPTCHA. Set both together; with only the secret set, every
+  # enquiry is refused.
+  # - variable: NEXT_PUBLIC_RECAPTCHA_SITE_KEY
+  #   value: <site key>
+  # - variable: RECAPTCHA_SECRET_KEY
+  #   secret: infini-recaptcha-secret
   #   availability:
   #     - RUNTIME

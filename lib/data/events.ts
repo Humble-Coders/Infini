@@ -1,7 +1,7 @@
-import { cache } from "react";
 import { collection, getDocs, orderBy, query, where } from "firebase/firestore";
 import { requireDb } from "./firestore";
 import type { EventDoc, WithId } from "@/lib/types";
+import { cachedContent } from "./contentCache";
 
 const COLLECTION = "events";
 
@@ -54,5 +54,5 @@ async function getEventBannerUncached(): Promise<EventBannerData | null> {
   }
 }
 
-export const getPublishedEvents = cache(getPublishedEventsUncached);
-export const getEventBanner = cache(getEventBannerUncached);
+export const getPublishedEvents = cachedContent("getPublishedEvents", getPublishedEventsUncached);
+export const getEventBanner = cachedContent("getEventBanner", getEventBannerUncached);

@@ -3,8 +3,7 @@ import { notFound } from "next/navigation";
 import { LegalPage } from "@/components/sections/legal/LegalPage";
 import { getLegalPage } from "@/lib/data/legal";
 import { canonicalUrl, ogTitle, pageTitle } from "@/lib/seo";
-
-export const revalidate = 600;
+import { shareCard } from "@/lib/shareCard";
 
 const FALLBACK_TITLE = "Privacy Policy";
 const FALLBACK_DESCRIPTION = "How INFINI collects, uses and protects the information you share through this website.";
@@ -17,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: pageTitle(title),
     description,
     alternates: { canonical: canonicalUrl("/privacy") },
-    openGraph: { title: ogTitle(title), description, type: "website" },
+    openGraph: await shareCard({ title: ogTitle(title), description, path: "/privacy" }),
   };
 }
 

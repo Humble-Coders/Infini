@@ -1,7 +1,6 @@
 import "server-only";
 
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
 import { requireApiRole, CONTENT_ROLES } from "@/lib/auth/requireApiRole";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +9,7 @@ import {
   saveStoredMediaAsset,
   deleteStoredMediaAsset,
 } from "@/lib/data/mediaStorage";
+import { revalidatePublicContent } from "@/lib/data/contentCache";
 
 export async function GET(request: NextRequest) {
   try {
@@ -36,8 +36,7 @@ export async function POST(request: NextRequest) {
 
     const saved = await saveStoredMediaAsset(payload);
 
-    revalidatePath("/admin/media");
-    revalidatePath("/");
+    revalidatePublicContent();
 
     return NextResponse.json({ ok: true, asset: saved });
   } catch (error) {
@@ -60,7 +59,7 @@ export async function DELETE(request: NextRequest) {
 
     await deleteStoredMediaAsset(id);
 
-    revalidatePath("/admin/media");
+    revalidatePublicContent();
 
     return NextResponse.json({ ok: true });
   } catch (error) {

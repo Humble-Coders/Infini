@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { canonicalUrl } from "@/lib/seo";
+import { shareCard } from "@/lib/shareCard";
 import { Suspense } from "react";
 import { Container } from "@/components/ui/container";
 import { PhotoHero } from "@/components/sections/shared/PhotoHero";
@@ -10,15 +11,6 @@ import { HERO_IMAGERY } from "@/lib/constants/heroImagery";
 import { getPublishedCaseStudies } from "@/lib/data/caseStudies";
 import { getPublishedIndustries } from "@/lib/data/industries";
 import { CaseStudyIndex, CaseStudyIndexView } from "@/components/case-studies/CaseStudyIndex";
-
-
-/*
- * ISR window. Without this the route re-renders and re-reads Firestore on
- * every request, so returning to a page costs the same round trips as
- * arriving the first time. Publishing should still revalidate the path for
- * an immediate update; this is the floor, not the mechanism.
- */
-export const revalidate = 600;
 
 const COPY = {
   eyebrow: "Proven work",
@@ -96,13 +88,15 @@ const DOSSIER_FIELDS = [
   },
 ];
 
-export const metadata: Metadata = {
-  title: "Case Studies",
-  description: COPY.body,
-  openGraph: { title: "Case Studies | INFINI", description: COPY.body, type: "website" },
-  // ?industry= filtered views are the same list narrowed, so they all point here.
-  alternates: { canonical: canonicalUrl("/case-studies") },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: "Case Studies",
+    description: COPY.body,
+    openGraph: await shareCard({ title: "Case Studies | INFINI", description: COPY.body, path: "/case-studies" }),
+    // ?industry= filtered views are the same list narrowed, so they all point here.
+    alternates: { canonical: canonicalUrl("/case-studies") },
+  };
+}
 
 export default async function CaseStudiesIndexPage() {
   const [industries, published] = await Promise.all([getPublishedIndustries(), getPublishedCaseStudies()]);

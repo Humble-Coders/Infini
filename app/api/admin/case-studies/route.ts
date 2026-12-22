@@ -1,13 +1,13 @@
 import "server-only";
 
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
 import { requireApiRole, CONTENT_ROLES } from "@/lib/auth/requireApiRole";
 import {
   getStoredCaseStudies,
   saveStoredCaseStudy,
   deleteStoredCaseStudy,
 } from "@/lib/data/caseStudiesStorage";
+import { revalidatePublicContent } from "@/lib/data/contentCache";
 
 export async function GET(request: NextRequest) {
   try {
@@ -36,10 +36,7 @@ export async function POST(request: NextRequest) {
 
     const saved = await saveStoredCaseStudy(payload);
 
-    // Instantly invalidate public ISR caches so changes appear globally across India, Australia, etc.
-    revalidatePath("/");
-    revalidatePath("/case-studies");
-    revalidatePath(`/case-studies/${saved.slug}`);
+    revalidatePublicContent();
 
     return NextResponse.json({ ok: true, id: saved.id, caseStudy: saved });
   } catch (error) {
@@ -62,8 +59,7 @@ export async function DELETE(request: NextRequest) {
 
     await deleteStoredCaseStudy(id);
 
-    revalidatePath("/");
-    revalidatePath("/case-studies");
+    revalidatePublicContent();
 
     return NextResponse.json({ ok: true });
   } catch (error) {

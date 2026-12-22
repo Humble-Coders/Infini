@@ -4,25 +4,12 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Container } from "@/components/ui/container";
-import { getCaseStudyBySlug, getPublishedCaseStudySlugs } from "@/lib/data/caseStudies";
+import { getCaseStudyBySlug } from "@/lib/data/caseStudies";
 import { getIndustryById } from "@/lib/data/industries";
 import { BeforeAfterComparison } from "@/components/case-studies/BeforeAfterComparison";
 import { JsonLd, articleJsonLd, breadcrumbJsonLd } from "@/components/seo/JsonLd";
 import { ogTitle, pageTitle, canonicalUrl, siteUrl } from "@/lib/seo";
-
-
-/*
- * ISR window. Without this the route re-renders and re-reads Firestore on
- * every request, so returning to a page costs the same round trips as
- * arriving the first time. Publishing should still revalidate the path for
- * an immediate update; this is the floor, not the mechanism.
- */
-export const revalidate = 600;
-
-export async function generateStaticParams() {
-  const slugs = await getPublishedCaseStudySlugs();
-  return slugs.map((slug) => ({ slug }));
-}
+import { shareCard } from "@/lib/shareCard";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -34,11 +21,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     description: caseStudy.seo.description,
     alternates: { canonical: canonicalUrl(`/case-studies/${slug}`, caseStudy.seo.canonical) },
     ...(caseStudy.seo.noindex ? { robots: { index: false, follow: true } } : {}),
-    openGraph: {
+    openGraph: await shareCard({
       title: ogTitle(caseStudy.seo.title),
       description: caseStudy.seo.description,
+      path: `/case-studies/${slug}`,
       type: "article",
-    },
+      image: caseStudy.seo.ogImage,
+    }),
   };
 }
 

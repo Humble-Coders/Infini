@@ -1,7 +1,7 @@
-import { cache } from "react";
 import { collection, getDocs, limit, query, where } from "firebase/firestore";
 import { requireDb } from "./firestore";
 import type { ComponentTypeDoc, WithId } from "@/lib/types";
+import { cachedContent } from "./contentCache";
 
 const COLLECTION = "componentTypes";
 
@@ -60,19 +60,8 @@ async function getComponentTypesBySlugsUncached(slugs: string[]): Promise<WithId
   return all.filter((type) => slugs.includes(type.slug));
 }
 
-/*
- * Reads are memoised per request with React's `cache()`.
- *
- * A page and its `generateMetadata` run in the same pass and routinely ask for
- * the same document, so an uncached accessor cost two identical round trips on
- * every request. `cache()` collapses those to one.
- *
- * It has to be `cache()` and not `unstable_cache`: the latter serialises what it
- * stores, which strips `.toDate()` off every Firestore Timestamp and breaks
- * every date on the site. This only dedupes within a single render, so
- * documents arrive exactly as Firestore returned them.
- */
-export const getPublishedComponentTypes = cache(getPublishedComponentTypesUncached);
-export const getComponentTypeBySlug = cache(getComponentTypeBySlugUncached);
-export const getPublishedComponentTypeSlugs = cache(getPublishedComponentTypeSlugsUncached);
-export const getComponentTypesBySlugs = cache(getComponentTypesBySlugsUncached);
+/* Cached across requests until content is published; see contentCache.ts. */
+export const getPublishedComponentTypes = cachedContent("getPublishedComponentTypes", getPublishedComponentTypesUncached);
+export const getComponentTypeBySlug = cachedContent("getComponentTypeBySlug", getComponentTypeBySlugUncached);
+export const getPublishedComponentTypeSlugs = cachedContent("getPublishedComponentTypeSlugs", getPublishedComponentTypeSlugsUncached);
+export const getComponentTypesBySlugs = cachedContent("getComponentTypesBySlugs", getComponentTypesBySlugsUncached);

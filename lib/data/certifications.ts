@@ -1,4 +1,3 @@
-import { cache } from "react";
 import {
   addDoc,
   collection,
@@ -18,6 +17,7 @@ import type { CertificationDoc, WithId } from "@/lib/types";
 const COLLECTION = "certifications";
 
 import { buildCertifications } from "@/backend/scripts/content";
+import { cachedContent } from "./contentCache";
 
 /** All published certifications, in display order, including expired ones. Used by admin and as the base for public reads. */
 async function getPublishedCertificationsUncached(): Promise<WithId<CertificationDoc>[]> {
@@ -115,18 +115,7 @@ export async function moveCertification(id: string, direction: "up" | "down"): P
   });
 }
 
-/*
- * Reads are memoised per request with React's `cache()`.
- *
- * A page and its `generateMetadata` run in the same pass and routinely ask for
- * the same document, so an uncached accessor cost two identical round trips on
- * every request. `cache()` collapses those to one.
- *
- * It has to be `cache()` and not `unstable_cache`: the latter serialises what it
- * stores, which strips `.toDate()` off every Firestore Timestamp and breaks
- * every date on the site. This only dedupes within a single render, so
- * documents arrive exactly as Firestore returned them.
- */
-export const getPublishedCertifications = cache(getPublishedCertificationsUncached);
-export const getActiveCertifications = cache(getActiveCertificationsUncached);
-export const getCertificationsByIds = cache(getCertificationsByIdsUncached);
+/* Cached across requests until content is published; see contentCache.ts. */
+export const getPublishedCertifications = cachedContent("getPublishedCertifications", getPublishedCertificationsUncached);
+export const getActiveCertifications = cachedContent("getActiveCertifications", getActiveCertificationsUncached);
+export const getCertificationsByIds = cachedContent("getCertificationsByIds", getCertificationsByIdsUncached);

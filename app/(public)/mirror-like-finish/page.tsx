@@ -4,15 +4,7 @@ import { getPublishedIndustries } from "@/lib/data/industries";
 import { MirrorFinishPageContent } from "@/components/sections/capability/MirrorFinishPageContent";
 import type { GalleryCopy, PageHeroCopy, SpecTableCopy, StatTripletCopy } from "@/lib/types";
 import { canonicalUrl, ogTitle, pageTitle } from "@/lib/seo";
-
-
-/*
- * ISR window. Without this the route re-renders and re-reads Firestore on
- * every request, so returning to a page costs the same round trips as
- * arriving the first time. Publishing should still revalidate the path for
- * an immediate update; this is the floor, not the mechanism.
- */
-export const revalidate = 600;
+import { shareCard } from "@/lib/shareCard";
 
 const RELATED_SLUGS = ["medical-implants", "plastic-injection-molds"];
 
@@ -30,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: pageTitle(page.seo.title),
     description: page.seo.description,
     alternates: { canonical: canonicalUrl("/mirror-like-finish", page.seo.canonical) },
-    openGraph: { title: ogTitle(page.seo.title), description: page.seo.description, type: "website" },
+    openGraph: await shareCard({ title: ogTitle(page.seo.title), description: page.seo.description, path: "/mirror-like-finish" }),
   };
 }
 

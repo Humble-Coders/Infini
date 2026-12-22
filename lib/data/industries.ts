@@ -1,4 +1,3 @@
-import { cache } from "react";
 import { collection, doc, getDoc, getDocs, limit, query, where } from "firebase/firestore";
 import { requireDb } from "./firestore";
 import type { IndustryDoc, WithId } from "@/lib/types";
@@ -35,6 +34,7 @@ const DEMO_HERO_IMAGES: Record<string, string> = {
 };
 
 import { buildIndustries } from "@/backend/scripts/content";
+import { cachedContent } from "./contentCache";
 
 /** All 7 published industries, in display order. */
 async function getPublishedIndustriesUncached(): Promise<WithId<IndustryDoc>[]> {
@@ -122,19 +122,8 @@ async function getIndustryByIdUncached(id: string): Promise<WithId<IndustryDoc> 
   } as WithId<IndustryDoc>;
 }
 
-/*
- * Reads are memoised per request with React's `cache()`.
- *
- * A page and its `generateMetadata` run in the same pass and routinely ask for
- * the same document, so an uncached accessor cost two identical round trips on
- * every request. `cache()` collapses those to one.
- *
- * It has to be `cache()` and not `unstable_cache`: the latter serialises what it
- * stores, which strips `.toDate()` off every Firestore Timestamp and breaks
- * every date on the site. This only dedupes within a single render, so
- * documents arrive exactly as Firestore returned them.
- */
-export const getPublishedIndustries = cache(getPublishedIndustriesUncached);
-export const getIndustryBySlug = cache(getIndustryBySlugUncached);
-export const getPublishedIndustrySlugs = cache(getPublishedIndustrySlugsUncached);
-export const getIndustryById = cache(getIndustryByIdUncached);
+/* Cached across requests until content is published; see contentCache.ts. */
+export const getPublishedIndustries = cachedContent("getPublishedIndustries", getPublishedIndustriesUncached);
+export const getIndustryBySlug = cachedContent("getIndustryBySlug", getIndustryBySlugUncached);
+export const getPublishedIndustrySlugs = cachedContent("getPublishedIndustrySlugs", getPublishedIndustrySlugsUncached);
+export const getIndustryById = cachedContent("getIndustryById", getIndustryByIdUncached);

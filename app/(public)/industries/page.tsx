@@ -10,15 +10,7 @@ import { HERO_IMAGERY } from "@/lib/constants/heroImagery";
 import { IndustriesBentoGrid } from "@/components/sections/industries/IndustriesBentoGrid";
 import { getPublishedIndustries } from "@/lib/data/industries";
 import { canonicalUrl, ogTitle, pageTitle } from "@/lib/seo";
-
-
-/*
- * ISR window. Without this the route re-renders and re-reads Firestore on
- * every request, so returning to a page costs the same round trips as
- * arriving the first time. Publishing should still revalidate the path for
- * an immediate update; this is the floor, not the mechanism.
- */
-export const revalidate = 600;
+import { shareCard } from "@/lib/shareCard";
 
 const COPY = {
   eyebrow: "Markets we serve",
@@ -26,12 +18,14 @@ const COPY = {
   body: "Each sector below brings its own failure mode, its own alloys and its own standards. The pages reflect what actually matters for that application rather than a generic template with the name swapped.",
 };
 
-export const metadata: Metadata = {
-  title: pageTitle("Industries We Serve"),
-  description: COPY.body,
-  alternates: { canonical: canonicalUrl("/industries") },
-  openGraph: { title: ogTitle("Industries We Serve"), description: COPY.body, type: "website" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: pageTitle("Industries We Serve"),
+    description: COPY.body,
+    alternates: { canonical: canonicalUrl("/industries") },
+    openGraph: await shareCard({ title: ogTitle("Industries We Serve"), description: COPY.body, path: "/industries" }),
+  };
+}
 
 export default async function IndustriesIndexPage() {
   const industries = await getPublishedIndustries();

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { canonicalUrl } from "@/lib/seo";
+import { shareCard } from "@/lib/shareCard";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, MapPin } from "lucide-react";
@@ -91,18 +92,14 @@ const CIRCUIT = [
   },
 ];
 
-// Unlike other public pages, this one's upcoming/past split depends on
-// wall-clock time passing, not just a content edit, so a statically-built
-// page with no revalidate window would keep an ended event under
-// "Upcoming" until the next unrelated publish action revalidates it.
-export const revalidate = 3600;
-
-export const metadata: Metadata = {
-  title: "Events",
-  description: COPY.body,
-  openGraph: { title: "Events | INFINI", description: COPY.body, type: "website" },
-  alternates: { canonical: canonicalUrl("/events") },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: "Events",
+    description: COPY.body,
+    openGraph: await shareCard({ title: "Events | INFINI", description: COPY.body, path: "/events" }),
+    alternates: { canonical: canonicalUrl("/events") },
+  };
+}
 
 /** Range without a dash: "12 to 15 March 2026", or a single date when it is one day. */
 function formatDateRange(start: Date, end: Date): string {

@@ -34,6 +34,8 @@ export interface CompanySettings {
   cookieBannerEnabled: boolean;
   logoUrl?: string;
   brochureUrl?: string;
+  /** Default link preview image (settings/global.defaultSeo.ogImage); empty uses the brand card. */
+  shareImageUrl?: string;
   nav?: NavLink[];
   footerLegalLinks?: NavLink[];
 }

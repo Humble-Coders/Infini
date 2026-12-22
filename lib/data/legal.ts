@@ -1,7 +1,7 @@
-import { cache } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { requireDb } from "./firestore";
 import type { FirestoreTimestamp } from "@/lib/types";
+import { cachedContent } from "./contentCache";
 
 export type LegalPageId = "privacy" | "terms";
 
@@ -29,8 +29,5 @@ async function getLegalPageUncached(id: LegalPageId): Promise<LegalPageDoc | nul
   }
 }
 
-/*
- * Reads are memoised per request with React's `cache()`, so a page and its
- * `generateMetadata` share one Firestore round trip.
- */
-export const getLegalPage = cache(getLegalPageUncached);
+/* Cached across requests until content is published; see contentCache.ts. */
+export const getLegalPage = cachedContent("getLegalPage", getLegalPageUncached);

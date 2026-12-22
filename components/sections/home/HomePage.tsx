@@ -15,6 +15,7 @@ import { SolutionFinder } from "@/components/sections/home/SolutionFinder";
 import { ContactPanel } from "@/components/sections/home/ContactPanel";
 import { BackToTop } from "@/components/layout/BackToTop";
 import { ogTitle, pageTitle, canonicalUrl } from "@/lib/seo";
+import { shareCard } from "@/lib/shareCard";
 import { getPage, getSection } from "@/lib/data/pages";
 import { getPublishedIndustries } from "@/lib/data/industries";
 import { getPublishedCaseStudies } from "@/lib/data/caseStudies";
@@ -36,7 +37,7 @@ export async function homeMetadata(): Promise<Metadata> {
     title: pageTitle(title),
     description,
     alternates: { canonical: canonicalUrl("/") },
-    openGraph: { title: ogTitle(title), description, type: "website" },
+    openGraph: await shareCard({ title: ogTitle(title), description, path: "/" }),
   };
 }
 

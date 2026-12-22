@@ -12,15 +12,7 @@ import { getPublishedComponentTypes } from "@/lib/data/componentTypes";
 import { getPage, getSection } from "@/lib/data/pages";
 import type { GalleryCopy } from "@/lib/types";
 import { canonicalUrl, ogTitle, pageTitle } from "@/lib/seo";
-
-
-/*
- * ISR window. Without this the route re-renders and re-reads Firestore on
- * every request, so returning to a page costs the same round trips as
- * arriving the first time. Publishing should still revalidate the path for
- * an immediate update; this is the floor, not the mechanism.
- */
-export const revalidate = 600;
+import { shareCard } from "@/lib/shareCard";
 
 const COPY = {
   eyebrow: "Components we treat",
@@ -28,12 +20,14 @@ const COPY = {
   body: "Every page states the part's own engineering problem first, then what MMP changes, then the envelope, so you can tell in a few seconds whether we will take your component.",
 };
 
-export const metadata: Metadata = {
-  title: pageTitle("Components We Treat"),
-  description: COPY.body,
-  alternates: { canonical: canonicalUrl("/components") },
-  openGraph: { title: ogTitle("Components We Treat"), description: COPY.body, type: "website" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: pageTitle("Components We Treat"),
+    description: COPY.body,
+    alternates: { canonical: canonicalUrl("/components") },
+    openGraph: await shareCard({ title: ogTitle("Components We Treat"), description: COPY.body, path: "/components" }),
+  };
+}
 
 export default async function ComponentTypesIndexPage() {
   const [types, homePage] = await Promise.all([getPublishedComponentTypes(), getPage("home")]);
