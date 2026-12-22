@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Image from "next/image";
+import Image from "@/components/site/SitePhoto";
 import { ArrowRight } from "lucide-react";
 import type { CaseStudyDoc, WithId } from "@/lib/types";
 

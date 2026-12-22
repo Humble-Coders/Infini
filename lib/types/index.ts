@@ -15,3 +15,4 @@ export * from "./media";
 export * from "./settings";
 export * from "./homeSections";
 export * from "./pageSections";
+export * from "./sitePhoto";

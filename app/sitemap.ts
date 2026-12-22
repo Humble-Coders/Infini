@@ -26,8 +26,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "/validation", priority: 0.8 },
     { path: "/deburring-polishing", priority: 0.8 },
     { path: "/mirror-like-finish", priority: 0.8 },
-    { path: "/components", priority: 0.8 },
-    { path: "/benefits", priority: 0.8 },
     { path: "/case-studies", priority: 0.8 },
     { path: "/company", priority: 0.7 },
     { path: "/certifications", priority: 0.7 },
@@ -79,6 +77,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       slugs("benefits", getPublishedBenefitSlugs),
     ])
   ).flat();
+
+  // These two index pages say "being published shortly" until they have entries,
+  // so they are listed only once an admin has published one.
+  for (const path of ["/components", "/benefits"]) {
+    if (dynamic.some((entry) => entry.url.startsWith(`${base}${path}/`))) STATIC.push({ path, priority: 0.8 });
+  }
 
   return [
     ...STATIC.map(({ path, priority }) => ({

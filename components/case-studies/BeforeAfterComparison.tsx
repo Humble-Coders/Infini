@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/site/SitePhoto";
 
 /**
  * Side-by-side on tablet/desktop, stacked on mobile, deliberately not a

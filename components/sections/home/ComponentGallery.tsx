@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/site/SitePhoto";
 import Link from "next/link";
 import { BlurText } from "@/components/ui/blur-text";
 import { Container } from "@/components/ui/container";

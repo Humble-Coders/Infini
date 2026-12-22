@@ -5,11 +5,13 @@ import { CookieConsent } from "@/components/layout/CookieConsent";
 import { ExhibitionBanner } from "@/components/sections/home/ExhibitionBanner";
 import { getSettings } from "@/lib/data/settings";
 import { getEventBanner } from "@/lib/data/events";
+import { getSitePhotos } from "@/lib/data/sitePhotos";
+import { SitePhotosProvider } from "@/components/site/SitePhoto";
 import { DEFAULT_LEGAL_LINKS, DEFAULT_NAV } from "@/lib/constants/navigation";
 
 /** Public site chrome: announcement banner, navbar, footer, all on the single brand theme. */
 export async function SiteShell({ children }: { children: ReactNode }) {
-  const [settings, eventBanner] = await Promise.all([getSettings(), getEventBanner()]);
+  const [settings, eventBanner, photos] = await Promise.all([getSettings(), getEventBanner(), getSitePhotos()]);
 
   const navItems = settings.nav.length > 0 ? settings.nav : DEFAULT_NAV;
 
@@ -20,7 +22,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
     <div data-site="public" className="contents">
       <ExhibitionBanner banner={eventBanner} />
       <Navbar navItems={navItems} phone={settings.contact.dispatchPhone || settings.contact.phone} />
-      {children}
+      <SitePhotosProvider photos={photos}>{children}</SitePhotosProvider>
       <Footer
         navItems={navItems}
         legalLinks={settings.footerLegalLinks.length > 0 ? settings.footerLegalLinks : DEFAULT_LEGAL_LINKS}

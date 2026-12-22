@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/site/SitePhoto";
 import { Container } from "@/components/ui/container";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { cn } from "@/components/ui/utils";

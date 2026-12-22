@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/site/SitePhoto";
 import { Container } from "@/components/ui/container";
 import { ThemeSection } from "@/components/sections/shared/ThemeSection";
 import { Activity, Wind, Sparkles, Shield } from "lucide-react";

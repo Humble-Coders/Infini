@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import Image from "next/image";
+import Image from "@/components/site/SitePhoto";
 import { ArrowLeftRight } from "lucide-react";
 import { cn } from "@/components/ui/utils";
 

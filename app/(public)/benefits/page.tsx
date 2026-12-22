@@ -19,7 +19,10 @@ const COPY = {
 };
 
 export async function generateMetadata(): Promise<Metadata> {
+  const isEmpty = (await getPublishedBenefits()).length === 0;
   return {
+    // Nothing to read yet: kept out of search until the first entry is published.
+    ...(isEmpty ? { robots: { index: false, follow: true } } : {}),
     title: pageTitle("What MMP Changes"),
     description: COPY.body,
     alternates: { canonical: canonicalUrl("/benefits") },
