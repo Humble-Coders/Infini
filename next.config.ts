@@ -17,6 +17,10 @@ const nextConfig: NextConfig = {
     "/**": ["./node_modules/lru-cache/dist/esm/node/*", "./node_modules/*/node_modules/lru-cache/dist/esm/node/*"],
   },
   images: {
+    // Firebase App Hosting turns image compression off unless this is set, which
+    // sent visitors the full-size originals: 5 MB of pictures on the home page
+    // instead of 1 MB. Link previews resize through the same route (lib/shareCard.ts).
+    unoptimized: false,
     // WebP only: AVIF is a little smaller but several times slower to encode,
     // and on a serverless host with a cold optimizer cache that encode sits in
     // front of the first visitor's images (worst on phones, which ask for more
