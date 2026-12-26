@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { canonicalUrl } from "@/lib/seo";
+import { canonicalUrl, siteUrl } from "@/lib/seo";
 import { shareCard } from "@/lib/shareCard";
+import { JsonLd, breadcrumbJsonLd, itemListJsonLd } from "@/components/seo/JsonLd";
 import { Suspense } from "react";
 import { Container } from "@/components/ui/container";
 import { PhotoHero } from "@/components/sections/shared/PhotoHero";
@@ -99,13 +100,33 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CaseStudiesIndexPage() {
-  const [industries, published] = await Promise.all([getPublishedIndustries(), getPublishedCaseStudies()]);
+  const [industries, published] = await Promise.all([
+    getPublishedIndustries(),
+    getPublishedCaseStudies().catch(() => []),
+  ]);
   // Plain data only across the client boundary: Firestore Timestamps can't be serialised.
   const caseStudies = published.map(({ publishedAt: _publishedAt, ...rest }) => rest);
   const industryOptions = industries.map((i) => ({ id: i.id, slug: i.slug, name: i.name }));
 
   return (
     <main className="min-h-screen bg-background">
+      <JsonLd
+        data={breadcrumbJsonLd(siteUrl(), [
+          { name: "Home", path: "/" },
+          { name: "Case Studies", path: "/case-studies" },
+        ])}
+      />
+      <JsonLd
+        data={itemListJsonLd(
+          siteUrl(),
+          "MMP Precision Surface Finishing Case Studies",
+          published.map((cs) => ({
+            name: cs.title,
+            path: `/case-studies/${cs.slug}`,
+            description: cs.challenge,
+          }))
+        )}
+      />
       <PhotoHero
         eyebrow={COPY.eyebrow}
         heading={COPY.heading}

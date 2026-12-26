@@ -4,7 +4,7 @@ import { getIndustryBySlug, getPublishedIndustries } from "@/lib/data/industries
 import { IndustryPageContent } from "@/components/sections/industry/IndustryPageContent";
 import { getCaseStudiesByIndustry } from "@/lib/data/caseStudies";
 import { getCertificationsByIds } from "@/lib/data/certifications";
-import { JsonLd, breadcrumbJsonLd } from "@/components/seo/JsonLd";
+import { JsonLd, breadcrumbJsonLd, serviceJsonLd } from "@/components/seo/JsonLd";
 import { ogTitle, pageTitle, canonicalUrl, siteUrl } from "@/lib/seo";
 import { shareCard } from "@/lib/shareCard";
 
@@ -46,6 +46,16 @@ export default async function IndustryDetailPage({ params }: { params: Promise<{
           { name: "Industries", path: "/industries" },
           { name: industry.name, path: `/industries/${industry.slug}` },
         ])}
+      />
+      <JsonLd
+        data={serviceJsonLd({
+          origin: siteUrl(),
+          path: `/industries/${industry.slug}`,
+          name: `${industry.name} Precision Surface Finishing`,
+          description: industry.seo.description,
+          serviceType: `MMP Surface Finishing for ${industry.name}`,
+          image: industry.hero.image,
+        })}
       />
       <IndustryPageContent
         industry={industry}

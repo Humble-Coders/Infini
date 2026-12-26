@@ -12,7 +12,7 @@ import { shareCard } from "@/lib/shareCard";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const post = await getNewsBySlug(slug);
+  const post = await getNewsBySlug(slug).catch(() => null);
   if (!post) return {};
 
   return {
@@ -31,13 +31,16 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
-function formatDate(timestamp: { toDate(): Date }): string {
-  return timestamp.toDate().toLocaleDateString("en-IN", { year: "numeric", month: "long", day: "numeric" });
+function formatDate(timestamp?: { toDate?: () => Date } | null): string {
+  if (!timestamp || typeof timestamp.toDate !== "function") return "";
+  const date = timestamp.toDate();
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-IN", { year: "numeric", month: "long", day: "numeric" });
 }
 
 export default async function NewsDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const post = await getNewsBySlug(slug);
+  const post = await getNewsBySlug(slug).catch(() => null);
   if (!post) notFound();
 
   return (

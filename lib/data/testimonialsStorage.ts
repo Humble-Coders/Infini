@@ -121,9 +121,12 @@ export async function getStoredPublishedTestimonials(): Promise<WithId<Testimoni
       // An empty collection is a real answer in production, never a cue for demo data.
       return [];
     } catch (err) {
-      console.error("[testimonialsStorage] Production Firestore published query failed:", err);
-      // Not an empty list: that would be cached over good pages, and a save would take every item for new.
-      throw err;
+      console.warn(
+        "[testimonialsStorage] Admin SDK read failed, falling back to public Firestore SDK:",
+        (err as Error)?.message
+      );
+      const { readPublished } = await import("./firestore");
+      return readPublished<TestimonialDoc>("testimonials");
     }
   }
 

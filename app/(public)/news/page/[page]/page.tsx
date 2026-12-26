@@ -21,7 +21,7 @@ export default async function NewsArchivePage({ params }: { params: Promise<{ pa
   const pageNumber = Number(page);
   if (!Number.isInteger(pageNumber) || pageNumber < 2) notFound();
 
-  const posts = await getPublishedNews();
+  const posts = await getPublishedNews().catch(() => []);
   if (pageNumber > Math.ceil(posts.length / NEWS_PAGE_SIZE)) notFound();
 
   return <NewsIndex pageNumber={pageNumber} />;

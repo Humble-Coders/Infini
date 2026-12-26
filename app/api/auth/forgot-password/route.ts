@@ -5,6 +5,7 @@ import { adminAuth } from "@/backend/firebase/admin";
 import { isAllowedOrigin } from "@/lib/auth/csrf";
 import { sendPasswordResetEmail } from "@/lib/leadNotification";
 import { clientIp, isRateLimited, isRateLimitedShared } from "@/lib/rateLimit";
+import { sanitizeInput } from "@/lib/security/sanitize";
 
 // Same reply whether or not the address exists, so the form can't be used
 // to discover which emails have admin accounts.
@@ -18,14 +19,20 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Cross-site request blocked." }, { status: 403 });
   }
 
-  if (isRateLimited(`forgot-password:${clientIp(request.headers)}`, 5, 15 * 60 * 1000)) {
+  const ip = clientIp(request.headers);
+  // Strict rate limit: max 4 attempts per 15 minutes per IP
+  if (
+    isRateLimited(`forgot-password:${ip}`, 4, 15 * 60 * 1000) ||
+    (await isRateLimitedShared(`forgot-password:${ip}`, 5, 15 * 60 * 1000))
+  ) {
     return NextResponse.json(
       { error: "Too many password reset requests. Please wait a few minutes." },
       { status: 429 }
     );
   }
 
-  const payload = await request.json().catch(() => ({}));
+  const rawPayload = await request.json().catch(() => ({}));
+  const payload = sanitizeInput<Record<string, unknown>>(rawPayload);
   const email = String(payload.email || "").trim().toLowerCase();
 
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);

@@ -9,8 +9,9 @@ import { PhotoHero } from "@/components/sections/shared/PhotoHero";
 import { HERO_IMAGERY } from "@/lib/constants/heroImagery";
 import { IndustriesBentoGrid } from "@/components/sections/industries/IndustriesBentoGrid";
 import { getPublishedIndustries } from "@/lib/data/industries";
-import { canonicalUrl, ogTitle, pageTitle } from "@/lib/seo";
+import { canonicalUrl, ogTitle, pageTitle, siteUrl } from "@/lib/seo";
 import { shareCard } from "@/lib/shareCard";
+import { JsonLd, breadcrumbJsonLd, itemListJsonLd } from "@/components/seo/JsonLd";
 
 const COPY = {
   eyebrow: "Markets we serve",
@@ -37,6 +38,23 @@ export default async function IndustriesIndexPage() {
 
   return (
     <main className="min-h-screen bg-background">
+      <JsonLd
+        data={breadcrumbJsonLd(siteUrl(), [
+          { name: "Home", path: "/" },
+          { name: "Industries", path: "/industries" },
+        ])}
+      />
+      <JsonLd
+        data={itemListJsonLd(
+          siteUrl(),
+          "Industries We Serve",
+          industries.map((ind) => ({
+            name: ind.name,
+            path: `/industries/${ind.slug}`,
+            description: ind.seo.description,
+          }))
+        )}
+      />
       <PhotoHero
         eyebrow={COPY.eyebrow}
         heading={COPY.heading}

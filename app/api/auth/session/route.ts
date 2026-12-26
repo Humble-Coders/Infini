@@ -7,6 +7,7 @@ import { SESSION_COOKIE, SESSION_MAX_AGE_MS } from "@/lib/auth/constants";
 import { isAllowedOrigin } from "@/lib/auth/csrf";
 import { isRole, signHmacSession, SessionSecretMissingError } from "@/lib/auth/session";
 import { clientIp, isRateLimited, isRateLimitedShared } from "@/lib/rateLimit";
+import { sanitizeInput } from "@/lib/security/sanitize";
 
 const COOKIE_OPTIONS = {
   httpOnly: true,
@@ -32,14 +33,17 @@ export async function POST(request: NextRequest) {
   }
 
   const ip = clientIp(request.headers);
+  // Strict login rate limiting: max 6 attempts per minute per IP, max 12 per 10 minutes
   if (
-    isRateLimited(`auth-session:${ip}`, 10, 10 * 60 * 1000) ||
-    (await isRateLimitedShared(`auth-session:${ip}`, 20, 10 * 60 * 1000))
+    isRateLimited(`auth-session-min:${ip}`, 6, 60 * 1000) ||
+    isRateLimited(`auth-session:${ip}`, 12, 10 * 60 * 1000) ||
+    (await isRateLimitedShared(`auth-session:${ip}`, 15, 10 * 60 * 1000))
   ) {
     return NextResponse.json({ error: "Too many sign-in attempts. Please try again later." }, { status: 429 });
   }
 
-  const payload = await request.json().catch(() => ({}));
+  const rawPayload = await request.json().catch(() => ({}));
+  const payload = sanitizeInput<Record<string, unknown>>(rawPayload);
 
   // 1. Owner account (break-glass), defined entirely in the environment.
   if (payload.adminLogin) {

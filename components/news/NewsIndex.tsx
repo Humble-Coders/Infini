@@ -8,6 +8,8 @@ import { DetailRows } from "@/components/sections/shared/DetailRows";
 import { HERO_IMAGERY } from "@/lib/constants/heroImagery";
 import { cn } from "@/components/ui/utils";
 import { getPublishedNews } from "@/lib/data/news";
+import { siteUrl } from "@/lib/seo";
+import { JsonLd, breadcrumbJsonLd, itemListJsonLd } from "@/components/seo/JsonLd";
 import type { FirestoreTimestamp } from "@/lib/types";
 
 export const NEWS_PAGE_SIZE = 9;
@@ -58,7 +60,7 @@ function readingTime(body: string): string {
 
 /** Page `pageNumber` of the news archive. Static per page: pagination is a path, not a query. */
 export async function NewsIndex({ pageNumber }: { pageNumber: number }) {
-  const allPosts = await getPublishedNews();
+  const allPosts = await getPublishedNews().catch(() => []);
 
   const totalPages = Math.max(1, Math.ceil(allPosts.length / NEWS_PAGE_SIZE));
   const currentPage = Math.min(Math.max(1, pageNumber), totalPages);
@@ -80,6 +82,23 @@ export async function NewsIndex({ pageNumber }: { pageNumber: number }) {
 
   return (
     <main className="min-h-screen bg-background">
+      <JsonLd
+        data={breadcrumbJsonLd(siteUrl(), [
+          { name: "Home", path: "/" },
+          { name: "News", path: "/news" },
+        ])}
+      />
+      <JsonLd
+        data={itemListJsonLd(
+          siteUrl(),
+          "INFINI News and Engineering Insights",
+          posts.map((p) => ({
+            name: p.title,
+            path: `/news/${p.slug}`,
+            description: p.excerpt,
+          }))
+        )}
+      />
       <PhotoHero
         eyebrow={NEWS_COPY.eyebrow}
         heading={NEWS_COPY.heading}

@@ -53,6 +53,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Files must be under 4 MB." }, { status: 413 });
   }
 
+  // Explicit extension guard against stored XSS and executable files
+  const originalName = (file.name || "").toLowerCase();
+  const dangerousExt = /\.(svg|html|htm|exe|sh|php|phtml|jsp|asp|aspx|bat|cmd|ps1|vbs|js|mjs)$/i;
+  if (dangerousExt.test(originalName)) {
+    return NextResponse.json({ error: "Dangerous or executable file types are strictly prohibited." }, { status: 415 });
+  }
+
   const buffer = Buffer.from(await file.arrayBuffer());
   const type = sniffType(buffer);
   if (!type) {

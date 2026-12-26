@@ -3,8 +3,9 @@ import { getPage, getSection, getContentBlocks } from "@/lib/data/pages";
 import { getPublishedIndustries } from "@/lib/data/industries";
 import { MirrorFinishPageContent } from "@/components/sections/capability/MirrorFinishPageContent";
 import type { GalleryCopy, PageHeroCopy, SpecTableCopy, StatTripletCopy } from "@/lib/types";
-import { canonicalUrl, ogTitle, pageTitle } from "@/lib/seo";
+import { canonicalUrl, ogTitle, pageTitle, siteUrl } from "@/lib/seo";
 import { shareCard } from "@/lib/shareCard";
+import { JsonLd, breadcrumbJsonLd, serviceJsonLd } from "@/components/seo/JsonLd";
 
 const RELATED_SLUGS = ["medical-implants", "plastic-injection-molds"];
 
@@ -41,13 +42,32 @@ export default async function MirrorLikeFinishPage() {
   const relatedIndustries = industries.filter((industry) => RELATED_SLUGS.includes(industry.slug));
 
   return (
-    <MirrorFinishPageContent
-      hero={getSection<PageHeroCopy>(page, "hero") ?? HERO_FALLBACK}
-      blocks={getContentBlocks(page)}
-      industries={relatedIndustries}
-      gallery={getSection<GalleryCopy>(homePage, "gallery")}
-      spec={getSection<SpecTableCopy>(page, "specTable") ?? undefined}
-      stats={getSection<StatTripletCopy>(page, "stats") ?? undefined}
-    />
+    <>
+      <JsonLd
+        data={breadcrumbJsonLd(siteUrl(), [
+          { name: "Home", path: "/" },
+          { name: "Capabilities", path: "/capabilities" },
+          { name: "Mirror-Like Finish", path: "/mirror-like-finish" },
+        ])}
+      />
+      <JsonLd
+        data={serviceJsonLd({
+          origin: siteUrl(),
+          path: "/mirror-like-finish",
+          name: "Optical Mirror-Like Surface Finishing via MMP",
+          description:
+            "Controlled surface finishing achieving true mirror-like brilliance and ultra-low friction (down to 0.01 µm Ra) with minimal material removal.",
+          serviceType: "Mirror-Like Surface Finishing",
+        })}
+      />
+      <MirrorFinishPageContent
+        hero={getSection<PageHeroCopy>(page, "hero") ?? HERO_FALLBACK}
+        blocks={getContentBlocks(page)}
+        industries={relatedIndustries}
+        gallery={getSection<GalleryCopy>(homePage, "gallery")}
+        spec={getSection<SpecTableCopy>(page, "specTable") ?? undefined}
+        stats={getSection<StatTripletCopy>(page, "stats") ?? undefined}
+      />
+    </>
   );
 }

@@ -11,12 +11,13 @@ import { Ticker } from "@/components/sections/home/Ticker";
 import { getComponentTypeBySlug } from "@/lib/data/componentTypes";
 import { getBenefitsBySlugs } from "@/lib/data/benefits";
 import { getPublishedIndustries } from "@/lib/data/industries";
-import { ogTitle, pageTitle, canonicalUrl } from "@/lib/seo";
+import { ogTitle, pageTitle, canonicalUrl, siteUrl } from "@/lib/seo";
 import { shareCard } from "@/lib/shareCard";
+import { JsonLd, breadcrumbJsonLd, productJsonLd, serviceJsonLd } from "@/components/seo/JsonLd";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const type = await getComponentTypeBySlug(slug);
+  const type = await getComponentTypeBySlug(slug).catch(() => null);
   if (!type) return {};
   return {
     title: pageTitle(type.seo.title),
@@ -41,7 +42,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
  */
 export default async function ComponentTypeDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const type = await getComponentTypeBySlug(slug);
+  const type = await getComponentTypeBySlug(slug).catch(() => null);
   if (!type) notFound();
 
   const [benefits, allIndustries] = await Promise.all([
@@ -52,6 +53,34 @@ export default async function ComponentTypeDetailPage({ params }: { params: Prom
 
   return (
     <main className="min-h-screen bg-background">
+      <JsonLd
+        data={breadcrumbJsonLd(siteUrl(), [
+          { name: "Home", path: "/" },
+          { name: "Components", path: "/components" },
+          { name: type.name, path: `/components/${type.slug}` },
+        ])}
+      />
+      <JsonLd
+        data={productJsonLd({
+          origin: siteUrl(),
+          path: `/components/${type.slug}`,
+          name: `${type.name} Surface Finishing`,
+          description: type.seo.description || type.summary,
+          images: [HERO_IMAGERY.components.src],
+          sku: `INF-COMP-${type.slug.toUpperCase()}`,
+          mpn: `MMP-${type.slug.toUpperCase()}`,
+        })}
+      />
+      <JsonLd
+        data={serviceJsonLd({
+          origin: siteUrl(),
+          path: `/components/${type.slug}`,
+          name: `${type.name} Surface Finishing Treatment`,
+          description: type.summary,
+          serviceType: `MMP Precision Finishing for ${type.name}`,
+          image: HERO_IMAGERY.components.src,
+        })}
+      />
       <PhotoHero
         eyebrow={`Components / ${type.name}`}
         heading={type.headline}

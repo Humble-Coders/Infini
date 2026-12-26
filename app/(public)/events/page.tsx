@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { canonicalUrl } from "@/lib/seo";
+import { canonicalUrl, siteUrl } from "@/lib/seo";
 import { shareCard } from "@/lib/shareCard";
+import { JsonLd, breadcrumbJsonLd } from "@/components/seo/JsonLd";
 import Image from "@/components/site/SitePhoto";
 import Link from "next/link";
 import { ArrowUpRight, MapPin } from "lucide-react";
@@ -229,6 +230,12 @@ export default async function EventsPage() {
 
   return (
     <main className="min-h-screen bg-background">
+      <JsonLd
+        data={breadcrumbJsonLd(siteUrl(), [
+          { name: "Home", path: "/" },
+          { name: "Events", path: "/events" },
+        ])}
+      />
       <PhotoHero
         eyebrow={COPY.eyebrow}
         heading={COPY.heading}

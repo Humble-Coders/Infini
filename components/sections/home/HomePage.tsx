@@ -14,8 +14,9 @@ import { Ticker } from "@/components/sections/home/Ticker";
 import { SolutionFinder } from "@/components/sections/home/SolutionFinder";
 import { ContactPanel } from "@/components/sections/home/ContactPanel";
 import { BackToTop } from "@/components/layout/BackToTop";
-import { ogTitle, pageTitle, canonicalUrl } from "@/lib/seo";
+import { ogTitle, pageTitle, canonicalUrl, siteUrl } from "@/lib/seo";
 import { shareCard } from "@/lib/shareCard";
+import { JsonLd, localBusinessJsonLd, faqPageJsonLd, itemListJsonLd } from "@/components/seo/JsonLd";
 import { getPage, getSection } from "@/lib/data/pages";
 import { getPublishedIndustries } from "@/lib/data/industries";
 import { getPublishedCaseStudies } from "@/lib/data/caseStudies";
@@ -27,6 +28,34 @@ import type { GalleryCopy, HeroCopy, StatsCopy, TeaserCopy, TechnologyCopy } fro
 const FALLBACK_TITLE = "INFINI | Precision Surface-Finishing";
 const FALLBACK_DESCRIPTION =
   "INFINI applies ISO 9001-certified MMP surface-finishing to components precision manufacturers already make, validated in-house, verified before it ships.";
+
+const HOME_FAQS = [
+  {
+    question: "What is MMP (Micro Machining Process) surface finishing?",
+    answer:
+      "MMP is a proprietary, licensed mechanical-physical-catalytic treatment that selectively eliminates surface roughness frequency by frequency, achieving uniform Ra values as low as 0.02 µm while strictly preserving component geometry, cutting edges, and critical tolerances.",
+  },
+  {
+    question: "Does INFINI manufacture precision parts?",
+    answer:
+      "No. INFINI does not manufacture parts. INFINI is a specialist surface-finishing partner to precision manufacturers, applying MMP treatment to customer-machined, ground, EDM-cut, or 3D-printed components.",
+  },
+  {
+    question: "What industries does INFINI serve?",
+    answer:
+      "INFINI serves aerospace, medical implants, cutting tools, plastic injection molds, forge and stamping dies, high-precision gears, watchmaking, and additive manufacturing.",
+  },
+  {
+    question: "What certifications does INFINI hold?",
+    answer:
+      "INFINI operates under an ISO 9001:2015 quality management system, providing lot-traceable metrology reports and dimensional inspection for every production batch.",
+  },
+  {
+    question: "Where is the INFINI treatment facility located?",
+    answer:
+      "INFINI operates its precision surface treatment and validation laboratories at 1 Taksal Road, Parwanoo, Himachal Pradesh 173220, India.",
+  },
+];
 
 /** Title/description/OG for the home page from `pages/home`'s seo map, shared by / and /blue. */
 export async function homeMetadata(): Promise<Metadata> {
@@ -73,6 +102,19 @@ export async function HomePage() {
 
   return (
     <MotionProvider>
+      <JsonLd data={localBusinessJsonLd(siteUrl())} />
+      <JsonLd data={faqPageJsonLd(HOME_FAQS)} />
+      <JsonLd
+        data={itemListJsonLd(
+          siteUrl(),
+          "Precision Surface Finishing Industries",
+          industries.map((ind) => ({
+            name: ind.name,
+            path: `/industries/${ind.slug}`,
+            description: ind.seo.description,
+          }))
+        )}
+      />
       <main className="min-h-screen bg-background">
         <HomeHero copy={hero} />
 

@@ -7,6 +7,7 @@ import { saveStoredLead } from "@/lib/data/leadsStorage";
 import { sendLeadNotification } from "@/lib/leadNotification";
 import { verifyRecaptcha } from "@/lib/recaptcha";
 import { clientIp, isRateLimited, isRateLimitedShared } from "@/lib/rateLimit";
+import { sanitizeInput } from "@/lib/security/sanitize";
 import * as crypto from "crypto";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5MB limit
@@ -120,6 +121,7 @@ export async function POST(request: NextRequest) {
       body.industry = formData.get("industry") || "";
       body.message = formData.get("message") || "";
       body.website = formData.get("website") || "";
+      body.hp_website = formData.get("hp_website") || "";
       body.startedAt = Number(formData.get("startedAt")) || 0;
       body.submissionId = formData.get("submissionId") || "";
       body.recaptchaToken = formData.get("recaptchaToken") || "";
@@ -131,6 +133,9 @@ export async function POST(request: NextRequest) {
     return invalid("That submission could not be read. Please try again.", {});
   }
 
+  // Sanitize all inputs against NoSQL/SQL injections and prototype pollution
+  body = sanitizeInput(body);
+
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const company = typeof body.company === "string" ? body.company.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim() : "";
@@ -138,10 +143,11 @@ export async function POST(request: NextRequest) {
   const industry = typeof body.industry === "string" ? body.industry.trim() : "";
   const message = typeof body.message === "string" ? body.message.trim() : "";
 
-  // --- Spam layer 1+2: honeypot and fill-time trap. Fake success, always. ---
-  const honeypot = typeof body.website === "string" ? body.website : "";
+  // --- Spam layer 1+2: honeypot (website or hp_website) and fill-time trap. Fake success, always. ---
+  const honeypot = typeof body.website === "string" ? body.website.trim() : "";
+  const honeypotAlt = typeof body.hp_website === "string" ? body.hp_website.trim() : "";
   const startedAt = typeof body.startedAt === "number" ? body.startedAt : 0;
-  if (honeypot !== "" || !startedAt || Date.now() - startedAt < MIN_FILL_TIME_MS) {
+  if (honeypot !== "" || honeypotAlt !== "" || !startedAt || Date.now() - startedAt < MIN_FILL_TIME_MS) {
     return NextResponse.json({ ok: true });
   }
 
@@ -189,6 +195,12 @@ export async function POST(request: NextRequest) {
   if (imageFile && imageFile.size > 0) {
     if (imageFile.size > MAX_IMAGE_BYTES) {
       return invalid("The uploaded image exceeds the 5MB size limit.", { message: "Uploaded image must be under 5MB." });
+    }
+
+    const originalName = (imageFile.name || "").toLowerCase();
+    const dangerousExt = /\.(svg|html|htm|exe|sh|php|phtml|jsp|asp|aspx|bat|cmd|ps1|vbs|js|mjs)$/i;
+    if (dangerousExt.test(originalName)) {
+      return invalid("Unsafe file type rejected.", { message: "Dangerous file types (SVG, executable, or script files) are not permitted." });
     }
 
     const mimeType = (imageFile.type || "").toLowerCase();

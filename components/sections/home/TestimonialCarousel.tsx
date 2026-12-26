@@ -189,7 +189,12 @@ export function TestimonialCarousel({ items }: { items: CarouselTestimonial[] })
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={item.logoUrl}
-                        alt={item.company}
+                        alt={`${item.company} logo`}
+                        width={44}
+                        height={44}
+                        loading="lazy"
+                        decoding="async"
+                        style={{ aspectRatio: "1 / 1" }}
                         className="size-full object-cover"
                       />
                     </div>

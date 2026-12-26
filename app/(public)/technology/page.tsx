@@ -10,8 +10,9 @@ import type {
   StatTripletCopy,
   TechnologyCopy,
 } from "@/lib/types";
-import { canonicalUrl, ogTitle, pageTitle } from "@/lib/seo";
+import { canonicalUrl, ogTitle, pageTitle, siteUrl } from "@/lib/seo";
 import { shareCard } from "@/lib/shareCard";
+import { JsonLd, breadcrumbJsonLd, serviceJsonLd } from "@/components/seo/JsonLd";
 
 const FALLBACK: Metadata = {
   title: "MMP Technology: The Process Behind INFINI's Surface Finishing",
@@ -45,7 +46,25 @@ export default async function TechnologyPage() {
   ]);
 
   return (
-    <TechnologyPageContent
+    <>
+      <JsonLd
+        data={breadcrumbJsonLd(siteUrl(), [
+          { name: "Home", path: "/" },
+          { name: "Capabilities", path: "/capabilities" },
+          { name: "MMP Technology", path: "/technology" },
+        ])}
+      />
+      <JsonLd
+        data={serviceJsonLd({
+          origin: siteUrl(),
+          path: "/technology",
+          name: "MMP Technology Surface Finishing Process",
+          description:
+            "Proprietary mechanical-physical-catalytic surface finishing process removing roughness frequency by frequency while preserving tolerances and form.",
+          serviceType: "MMP Precision Surface-Finishing",
+        })}
+      />
+      <TechnologyPageContent
       hero={getSection<PageHeroCopy>(page, "hero") ?? HERO_FALLBACK}
       blocks={getContentBlocks(page)}
       industries={industries}
@@ -56,5 +75,6 @@ export default async function TechnologyPage() {
       stats={getSection<StatTripletCopy>(page, "stats") ?? undefined}
       comparison={getSection<ComparisonCopy>(page, "comparison") ?? undefined}
     />
+    </>
   );
 }

@@ -2,6 +2,7 @@ import "server-only";
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiRole, CONTENT_ROLES } from "@/lib/auth/requireApiRole";
+import { sanitizeInput } from "@/lib/security/sanitize";
 import {
   getStoredCaseStudies,
   saveStoredCaseStudy,
@@ -27,7 +28,8 @@ export async function POST(request: NextRequest) {
     const guard = await requireApiRole(request, CONTENT_ROLES);
     if (guard.error) return guard.error;
 
-    const payload = await request.json();
+    const rawPayload = await request.json().catch(() => ({}));
+    const payload = sanitizeInput(rawPayload);
     const { title } = payload;
 
     if (!title) {
@@ -51,7 +53,8 @@ export async function DELETE(request: NextRequest) {
     if (guard.error) return guard.error;
 
     const { searchParams } = new URL(request.url);
-    const id = searchParams.get("id");
+    const rawId = searchParams.get("id");
+    const id = rawId ? sanitizeInput(rawId) : null;
 
     if (!id) {
       return NextResponse.json({ error: "Missing case study id" }, { status: 400 });

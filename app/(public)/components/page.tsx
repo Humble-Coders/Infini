@@ -11,8 +11,9 @@ import { ComponentGallery } from "@/components/sections/home/ComponentGallery";
 import { getPublishedComponentTypes } from "@/lib/data/componentTypes";
 import { getPage, getSection } from "@/lib/data/pages";
 import type { GalleryCopy } from "@/lib/types";
-import { canonicalUrl, ogTitle, pageTitle } from "@/lib/seo";
+import { canonicalUrl, ogTitle, pageTitle, siteUrl } from "@/lib/seo";
 import { shareCard } from "@/lib/shareCard";
+import { JsonLd, breadcrumbJsonLd, itemListJsonLd } from "@/components/seo/JsonLd";
 
 const COPY = {
   eyebrow: "Components we treat",
@@ -21,7 +22,7 @@ const COPY = {
 };
 
 export async function generateMetadata(): Promise<Metadata> {
-  const isEmpty = (await getPublishedComponentTypes()).length === 0;
+  const isEmpty = (await getPublishedComponentTypes().catch(() => [])).length === 0;
   return {
     // Nothing to read yet: kept out of search until the first entry is published.
     ...(isEmpty ? { robots: { index: false, follow: true } } : {}),
@@ -33,11 +34,28 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ComponentTypesIndexPage() {
-  const [types, homePage] = await Promise.all([getPublishedComponentTypes(), getPage("home")]);
+  const [types, homePage] = await Promise.all([getPublishedComponentTypes().catch(() => []), getPage("home")]);
   const materials = [...new Set(types.flatMap((type) => type.materials))];
 
   return (
     <main className="min-h-screen bg-background">
+      <JsonLd
+        data={breadcrumbJsonLd(siteUrl(), [
+          { name: "Home", path: "/" },
+          { name: "Components", path: "/components" },
+        ])}
+      />
+      <JsonLd
+        data={itemListJsonLd(
+          siteUrl(),
+          "Components We Treat",
+          types.map((type) => ({
+            name: type.name,
+            path: `/components/${type.slug}`,
+            description: type.seo.description,
+          }))
+        )}
+      />
       <PhotoHero
         eyebrow={COPY.eyebrow}
         heading={COPY.heading}

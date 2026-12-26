@@ -116,6 +116,7 @@ export function ContactForm({
       formData.append("industry", values.industry);
       formData.append("message", values.message.trim());
       formData.append("website", honeypot);
+      formData.append("hp_website", honeypot);
       formData.append("startedAt", String(startedAtRef.current));
       formData.append("submissionId", submissionIdRef.current);
       formData.append("recaptchaToken", await getRecaptchaToken("contact"));
@@ -375,10 +376,21 @@ export function ContactForm({
 
       {/* Honeypot: invisible to humans (and assistive tech), irresistible to
           bots. Anyone filling it gets a silent fake success from the API. */}
+      <input
+        type="text"
+        name="hp_website"
+        tabIndex={-1}
+        autoComplete="off"
+        style={{ position: "absolute", left: "-9999px", display: "none" }}
+        value={honeypot}
+        onChange={(event) => setHoneypot(event.target.value)}
+        aria-hidden="true"
+      />
       <div aria-hidden="true" className="absolute h-px w-px overflow-hidden opacity-0">
         <label htmlFor="contact-website">Website</label>
         <Input
           id="contact-website"
+          name="website"
           type="text"
           autoComplete="off"
           tabIndex={-1}

@@ -31,6 +31,18 @@ export function TestimonialsManager({ initialTestimonials }: { initialTestimonia
   const [editingItem, setEditingItem] = useState<WithId<TestimonialDoc> | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const logoFileInputRef = useRef<HTMLInputElement>(null);
+
+  // Form State for create/edit
+  const [formData, setFormData] = useState<TestimonialDoc>({
+    personName: "",
+    designation: "",
+    company: "",
+    quote: "",
+    logoUrl: "",
+    order: (initialTestimonials?.length ?? 0) + 1,
+    published: true,
+  });
 
   useEffect(() => {
     if (initialTestimonials) return;
@@ -44,8 +56,6 @@ export function TestimonialsManager({ initialTestimonials }: { initialTestimonia
       .catch(() => {});
   }, [initialTestimonials]);
 
-  const logoFileInputRef = useRef<HTMLInputElement>(null);
-
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -57,17 +67,6 @@ export function TestimonialsManager({ initialTestimonials }: { initialTestimonia
       toast.error((err as Error).message);
     }
   };
-
-  // Form State for create/edit
-  const [formData, setFormData] = useState<TestimonialDoc>({
-    personName: "",
-    designation: "",
-    company: "",
-    quote: "",
-    logoUrl: "",
-    order: testimonials.length + 1,
-    published: true,
-  });
 
   const filteredTestimonials = testimonials.filter((t) => {
     const matchesSearch =

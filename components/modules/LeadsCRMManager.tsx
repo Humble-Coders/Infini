@@ -70,7 +70,34 @@ export function LeadsCRMManager({ initialLeads }: { initialLeads?: any[] } = {})
 
   useEffect(() => {
     if (initialLeads) return;
-    loadLeads();
+    let ignore = false;
+    const fetchLeads = async () => {
+      try {
+        const res = await fetch("/api/admin/leads");
+        if (res.ok) {
+          const json = await res.json();
+          if (!ignore && json.leads && Array.isArray(json.leads)) {
+            setLeads(
+              json.leads.map((l: any) => ({
+                ...l,
+                createdAt: l.createdAt || l.date || "Recent",
+                date: l.date || l.createdAt || "Recent",
+                notes: Array.isArray(l.notes) ? l.notes : [],
+                status: l.status === "new" ? "New" : l.status || "New",
+              }))
+            );
+          }
+        }
+      } catch (err) {
+        console.error("Failed to load leads:", err);
+      } finally {
+        if (!ignore) setIsLoading(false);
+      }
+    };
+    void fetchLeads();
+    return () => {
+      ignore = true;
+    };
   }, [initialLeads]);
 
   const counts = {

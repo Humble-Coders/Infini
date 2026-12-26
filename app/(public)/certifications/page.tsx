@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { canonicalUrl } from "@/lib/seo";
+import { canonicalUrl, siteUrl } from "@/lib/seo";
 import { shareCard } from "@/lib/shareCard";
+import { JsonLd, breadcrumbJsonLd } from "@/components/seo/JsonLd";
 import Link from "next/link";
 import { Download, ShieldCheck } from "lucide-react";
 import { Container } from "@/components/ui/container";
@@ -37,10 +38,16 @@ function isExpiringSoon(validUntil: { toDate(): Date }): boolean {
 }
 
 export default async function CertificationsPage() {
-  const certifications = await getActiveCertifications();
+  const certifications = await getActiveCertifications().catch(() => []);
 
   return (
     <main className="min-h-screen bg-background">
+      <JsonLd
+        data={breadcrumbJsonLd(siteUrl(), [
+          { name: "Home", path: "/" },
+          { name: "Certifications", path: "/certifications" },
+        ])}
+      />
       <PhotoHero
         eyebrow={COPY.eyebrow}
         heading={COPY.heading}

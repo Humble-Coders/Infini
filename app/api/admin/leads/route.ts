@@ -2,6 +2,7 @@ import "server-only";
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiRole, LEADS_ROLES } from "@/lib/auth/requireApiRole";
+import { sanitizeInput } from "@/lib/security/sanitize";
 import {
   getStoredLeads,
   updateStoredLeadStatus,
@@ -30,7 +31,7 @@ export async function PATCH(request: NextRequest) {
     const guard = await requireApiRole(request, LEADS_ROLES);
     if (guard.error) return guard.error;
 
-    const body = await request.json();
+    const body = sanitizeInput<Record<string, unknown>>(await request.json().catch(() => ({})));
     const { id, status, note } = body;
 
     if (typeof id !== "string" || !id) {
@@ -64,7 +65,8 @@ export async function DELETE(request: NextRequest) {
     if (guard.error) return guard.error;
 
     const { searchParams } = new URL(request.url);
-    const id = searchParams.get("id");
+    const rawId = searchParams.get("id");
+    const id = rawId ? sanitizeInput(rawId) : null;
 
     if (!id) {
       return NextResponse.json({ error: "Missing lead id" }, { status: 400 });

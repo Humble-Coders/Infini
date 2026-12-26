@@ -8,6 +8,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "prerender": "node scripts/prerender.js",
+    "audit:security": "npm audit --omit=dev",
     "seed": "firebase emulators:exec --only firestore \"tsx backend/scripts/seed.ts\"",
     "test:rules": "firebase emulators:exec --only firestore \"tsx backend/firestore.rules.test.ts\"",
     "test:storage-rules": "firebase emulators:exec --only storage \"tsx backend/storage.rules.test.ts\"",
@@ -47,6 +49,7 @@
   },
   "overrides": {
     "@grpc/grpc-js": "^1.14.6",
+    "fast-xml-parser": "^5.3.6",
     "postcss": "$postcss"
   },
   "devDependencies": {

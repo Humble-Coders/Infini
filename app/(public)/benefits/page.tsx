@@ -9,8 +9,9 @@ import { PhotoHero } from "@/components/sections/shared/PhotoHero";
 import { HERO_IMAGERY } from "@/lib/constants/heroImagery";
 import { TrustSection } from "@/components/sections/home/TrustSection";
 import { getPublishedBenefits } from "@/lib/data/benefits";
-import { canonicalUrl, ogTitle, pageTitle } from "@/lib/seo";
+import { canonicalUrl, ogTitle, pageTitle, siteUrl } from "@/lib/seo";
 import { shareCard } from "@/lib/shareCard";
+import { JsonLd, breadcrumbJsonLd, itemListJsonLd } from "@/components/seo/JsonLd";
 
 const COPY = {
   eyebrow: "What MMP changes",
@@ -19,7 +20,7 @@ const COPY = {
 };
 
 export async function generateMetadata(): Promise<Metadata> {
-  const isEmpty = (await getPublishedBenefits()).length === 0;
+  const isEmpty = (await getPublishedBenefits().catch(() => [])).length === 0;
   return {
     // Nothing to read yet: kept out of search until the first entry is published.
     ...(isEmpty ? { robots: { index: false, follow: true } } : {}),
@@ -31,10 +32,27 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function BenefitsIndexPage() {
-  const benefits = await getPublishedBenefits();
+  const benefits = await getPublishedBenefits().catch(() => []);
 
   return (
     <main className="min-h-screen bg-background">
+      <JsonLd
+        data={breadcrumbJsonLd(siteUrl(), [
+          { name: "Home", path: "/" },
+          { name: "Benefits", path: "/benefits" },
+        ])}
+      />
+      <JsonLd
+        data={itemListJsonLd(
+          siteUrl(),
+          "MMP Surface Finishing Benefits & Failure Modes",
+          benefits.map((b) => ({
+            name: b.name,
+            path: `/benefits/${b.slug}`,
+            description: b.seo.description,
+          }))
+        )}
+      />
       <PhotoHero
         eyebrow={COPY.eyebrow}
         heading={COPY.heading}

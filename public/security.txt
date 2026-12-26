@@ -1,0 +1,10 @@
+# RFC 9116 Security Policy for INFINI
+Contact: mailto:security@infini.co.in
+Contact: https://infini.co.in/contact
+Expires: 2027-12-31T23:59:59.000Z
+Encryption: https://infini.co.in/contact
+Preferred-Languages: en, hi
+Canonical: https://infini.co.in/.well-known/security.txt
+Policy: https://infini.co.in/privacy
+Acknowledgments: https://infini.co.in/company
+Hiring: https://infini.co.in/company

@@ -38,14 +38,15 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "media.licdn.com" },
     ],
   },
-  // Legacy WordPress URL map, docs/PRD.md §7 (launch-blocking). Permanent
+  // Legacy WordPress URL map, docs/PRD.md §7 (launch-blocking), plus
+  // backward-compatibility aliases for quote, services, and product taxonomy. Permanent
   // (301/308) so ranking signal transfers. /technology, /validation,
   // /deburring-polishing, /mirror-like-finish and /contact keep their exact
   // slugs and need no entry; their old trailing-slash forms ("/technology/")
   // are normalised by Next's built-in trailing-slash redirect, which also runs
   // before these, so "/aero/" lands via "/aero".
   async redirects() {
-    const legacyIndustries: Array<[string, string]> = [
+    const legacyRedirects: Array<[string, string]> = [
       ["/aero", "/industries/aerospace"],
       ["/forge-stamping-die", "/industries/forge-stamping-die"],
       ["/additive-fabrication", "/industries/additive-manufacturing"],
@@ -57,8 +58,39 @@ const nextConfig: NextConfig = {
       ["/home", "/"],
       // The cookie policy's old link target.
       ["/privacy-policy", "/privacy"],
+      // Common lead-gen and RFQ aliases
+      ["/quote", "/contact"],
+      ["/rfq", "/contact"],
+      ["/request-quote", "/contact"],
+      // Legacy services & process aliases
+      ["/services", "/capabilities"],
+      ["/services/surface-finishing", "/technology"],
+      ["/services/mmp", "/technology"],
+      ["/services/polishing", "/deburring-polishing"],
+      ["/services/mirror-finish", "/mirror-like-finish"],
+      ["/services/validation", "/validation"],
+      // Legacy catalog / product architecture redirects
+      ["/products", "/components"],
+      ["/product", "/components"],
+      ["/product/:slug*", "/components/:slug*"],
+      ["/about", "/company"],
+      ["/about-us", "/company"],
+      ["/quality", "/certifications"],
+      ["/news-and-events", "/news"],
+      ["/blog", "/news"],
+      ["/blog/:slug*", "/news/:slug*"],
+      ["/case-study", "/case-studies"],
+      ["/case-study/:slug*", "/case-studies/:slug*"],
     ];
-    return legacyIndustries.map(([source, destination]) => ({ source, destination, permanent: true }));
+    return legacyRedirects.map(([source, destination]) => ({ source, destination, permanent: true }));
+  },
+  async rewrites() {
+    return [
+      {
+        source: "/security.txt",
+        destination: "/.well-known/security.txt",
+      },
+    ];
   },
   async headers() {
     const securityHeaders = [
@@ -80,6 +112,27 @@ const nextConfig: NextConfig = {
     ];
 
     const globalSecurity = { source: "/:path*", headers: securityHeaders };
+    const staticCacheHeaders = [
+      {
+        source: "/_next/static/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, immutable" }],
+      },
+      {
+        source: "/images/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, immutable" }],
+      },
+      {
+        source: "/:file(apple-icon\\.png|icon\\.svg|manifest\\.webmanifest|favicon\\.ico)",
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, immutable" }],
+      },
+      {
+        source: "/.well-known/security.txt",
+        headers: [
+          { key: "Content-Type", value: "text/plain; charset=utf-8" },
+          { key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" },
+        ],
+      },
+    ];
 
     // Pages get their Content-Security-Policy, with a per-request nonce, from
     // middleware.ts. These are the routes that middleware skips: API responses
@@ -96,9 +149,10 @@ const nextConfig: NextConfig = {
       headers: [{ key: "Cross-Origin-Resource-Policy", value: "cross-origin" }],
     };
 
-    if (isProduction) return [globalSecurity, ...fileSecurity, shareImage];
+    if (isProduction) return [globalSecurity, ...staticCacheHeaders, ...fileSecurity, shareImage];
     return [
       globalSecurity,
+      ...staticCacheHeaders,
       ...fileSecurity,
       shareImage,
       {

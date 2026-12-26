@@ -10,12 +10,13 @@ import { AxisCrossLinks } from "@/components/sections/axes/AxisCrossLinks";
 import { getBenefitBySlug } from "@/lib/data/benefits";
 import { getComponentTypesBySlugs } from "@/lib/data/componentTypes";
 import { getPublishedIndustries } from "@/lib/data/industries";
-import { ogTitle, pageTitle, canonicalUrl } from "@/lib/seo";
+import { ogTitle, pageTitle, canonicalUrl, siteUrl } from "@/lib/seo";
 import { shareCard } from "@/lib/shareCard";
+import { JsonLd, breadcrumbJsonLd, serviceJsonLd } from "@/components/seo/JsonLd";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const benefit = await getBenefitBySlug(slug);
+  const benefit = await getBenefitBySlug(slug).catch(() => null);
   if (!benefit) return {};
   return {
     title: pageTitle(benefit.seo.title),
@@ -39,7 +40,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
  */
 export default async function BenefitDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const benefit = await getBenefitBySlug(slug);
+  const benefit = await getBenefitBySlug(slug).catch(() => null);
   if (!benefit) notFound();
 
   const [components, allIndustries] = await Promise.all([
@@ -50,6 +51,23 @@ export default async function BenefitDetailPage({ params }: { params: Promise<{ 
 
   return (
     <main className="min-h-screen bg-background">
+      <JsonLd
+        data={breadcrumbJsonLd(siteUrl(), [
+          { name: "Home", path: "/" },
+          { name: "Benefits", path: "/benefits" },
+          { name: benefit.name, path: `/benefits/${benefit.slug}` },
+        ])}
+      />
+      <JsonLd
+        data={serviceJsonLd({
+          origin: siteUrl(),
+          path: `/benefits/${benefit.slug}`,
+          name: `${benefit.name} Surface Finishing Treatment`,
+          description: benefit.summary,
+          serviceType: `MMP Treatment for ${benefit.name}`,
+          image: HERO_IMAGERY.benefits.src,
+        })}
+      />
       <PhotoHero
         eyebrow={`What MMP changes / ${benefit.name}`}
         heading={benefit.headline}

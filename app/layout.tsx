@@ -80,11 +80,13 @@ export const viewport: Viewport = {
   themeColor: "#000000",
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Memoised per request: generateMetadata above already read the same doc.
+  const settings = await getSettings();
   return (
     <html lang="en" className={`${manrope.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}>
       <body>
-        <JsonLd data={organizationJsonLd(siteUrl())} />
+        <JsonLd data={organizationJsonLd(siteUrl(), settings)} />
         <JsonLd data={webSiteJsonLd(siteUrl())} />
         {/* Lightweight subtle noise texture with zero SVG filter GPU/CPU overhead */}
         <div

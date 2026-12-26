@@ -12,8 +12,9 @@ import { CertificationsBlock } from "@/components/certifications/CertificationsB
 import { getPage, getSection } from "@/lib/data/pages";
 import { getActiveCertifications } from "@/lib/data/certifications";
 import { getSettings } from "@/lib/data/settings";
-import { canonicalUrl, ogTitle, pageTitle } from "@/lib/seo";
+import { canonicalUrl, ogTitle, pageTitle, siteUrl } from "@/lib/seo";
 import { shareCard } from "@/lib/shareCard";
+import { JsonLd, breadcrumbJsonLd, itemListJsonLd } from "@/components/seo/JsonLd";
 import type { PassageGuidelinesCopy, SuitabilityCopy } from "@/lib/types";
 
 interface HeroCopy {
@@ -133,6 +134,24 @@ export default async function CapabilitiesPage() {
 
   return (
     <main className="min-h-screen bg-background">
+      <JsonLd
+        data={breadcrumbJsonLd(siteUrl(), [
+          { name: "Home", path: "/" },
+          { name: "Capabilities", path: "/capabilities" },
+        ])}
+      />
+      <JsonLd
+        data={itemListJsonLd(
+          siteUrl(),
+          "MMP Surface Finishing Capabilities & Processes",
+          [
+            { name: "MMP Technology", path: "/technology", description: "The underlying Micro Machining Process mechanism" },
+            { name: "Validation & Metrology", path: "/validation", description: "Traceable surface roughness measurement and dimensional verification" },
+            { name: "Deburring & Polishing", path: "/deburring-polishing", description: "Micro-deburring without edge rounding or geometry loss" },
+            { name: "Mirror-Like Finish", path: "/mirror-like-finish", description: "Optical and aesthetic brilliance with ultra-low friction" },
+          ]
+        )}
+      />
       <PhotoHero
         eyebrow={hero?.eyebrow ?? "Capabilities"}
         heading={hero?.heading ?? "From controlled roughness to mirror-like brilliance."}

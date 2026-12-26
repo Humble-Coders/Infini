@@ -3,8 +3,9 @@ import { getPage, getSection, getContentBlocks } from "@/lib/data/pages";
 import { getPublishedIndustries } from "@/lib/data/industries";
 import { ValidationPageContent } from "@/components/sections/capability/ValidationPageContent";
 import type { PageHeroCopy, SpecTableCopy, StageSequenceCopy, StatTripletCopy } from "@/lib/types";
-import { canonicalUrl, ogTitle, pageTitle } from "@/lib/seo";
+import { canonicalUrl, ogTitle, pageTitle, siteUrl } from "@/lib/seo";
 import { shareCard } from "@/lib/shareCard";
+import { JsonLd, breadcrumbJsonLd, serviceJsonLd } from "@/components/seo/JsonLd";
 
 const RELATED_SLUGS = ["medical-implants", "aerospace"];
 
@@ -40,13 +41,32 @@ export default async function ValidationPage() {
   const relatedIndustries = industries.filter((industry) => RELATED_SLUGS.includes(industry.slug));
 
   return (
-    <ValidationPageContent
-      hero={getSection<PageHeroCopy>(page, "hero") ?? HERO_FALLBACK}
-      blocks={getContentBlocks(page)}
-      industries={relatedIndustries}
-      stages={getSection<StageSequenceCopy>(page, "stages") ?? undefined}
-      spec={getSection<SpecTableCopy>(page, "specTable") ?? undefined}
-      stats={getSection<StatTripletCopy>(page, "stats") ?? undefined}
-    />
+    <>
+      <JsonLd
+        data={breadcrumbJsonLd(siteUrl(), [
+          { name: "Home", path: "/" },
+          { name: "Capabilities", path: "/capabilities" },
+          { name: "Validation", path: "/validation" },
+        ])}
+      />
+      <JsonLd
+        data={serviceJsonLd({
+          origin: siteUrl(),
+          path: "/validation",
+          name: "MMP Surface Finishing Validation & Traceability",
+          description:
+            "Three-stage validation process for MMP surface treatment: technical, industrial, and serial production validation with traceable metrology.",
+          serviceType: "Surface Finishing Validation & Metrology",
+        })}
+      />
+      <ValidationPageContent
+        hero={getSection<PageHeroCopy>(page, "hero") ?? HERO_FALLBACK}
+        blocks={getContentBlocks(page)}
+        industries={relatedIndustries}
+        stages={getSection<StageSequenceCopy>(page, "stages") ?? undefined}
+        spec={getSection<SpecTableCopy>(page, "specTable") ?? undefined}
+        stats={getSection<StatTripletCopy>(page, "stats") ?? undefined}
+      />
+    </>
   );
 }

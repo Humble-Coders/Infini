@@ -51,8 +51,27 @@ export function TeamAccessManager({ currentUid }: { currentUid?: string }) {
   }, []);
 
   useEffect(() => {
-    void loadTeam();
-  }, [loadTeam]);
+    let ignore = false;
+    const fetchTeam = async () => {
+      try {
+        const res = await fetch("/api/admin/users", { cache: "no-store" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Could not load the team.");
+        if (!ignore) {
+          setTeam(data.team);
+          setLoadError(null);
+        }
+      } catch (err) {
+        if (!ignore) setLoadError((err as Error).message);
+      } finally {
+        if (!ignore) setLoading(false);
+      }
+    };
+    void fetchTeam();
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   const filteredTeam = team.filter(
     (u) =>

@@ -13,7 +13,7 @@ import { shareCard } from "@/lib/shareCard";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const caseStudy = await getCaseStudyBySlug(slug);
+  const caseStudy = await getCaseStudyBySlug(slug).catch(() => null);
   if (!caseStudy) return {};
 
   return {
@@ -33,11 +33,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function CaseStudyDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const caseStudy = await getCaseStudyBySlug(slug);
+  const caseStudy = await getCaseStudyBySlug(slug).catch(() => null);
   if (!caseStudy) notFound();
 
-  const industry = await getIndustryById(caseStudy.industryId);
-  const specEntries = Object.entries(caseStudy.specs).filter(([, value]) => value);
+  const industry = caseStudy.industryId ? await getIndustryById(caseStudy.industryId).catch(() => null) : null;
+  const specEntries = Object.entries(caseStudy.specs ?? {}).filter(([, value]) => value);
 
   return (
     <main className="min-h-screen bg-background">
@@ -132,10 +132,10 @@ export default async function CaseStudyDetailPage({ params }: { params: Promise<
         </section>
       )}
 
-      {caseStudy.gallery.length > 0 && (
+      {(caseStudy.gallery?.length ?? 0) > 0 && (
         <section className="border-b border-border/60 py-16 sm:py-20">
           <Container className="grid gap-4 sm:grid-cols-3">
-            {caseStudy.gallery.map((image, index) => (
+            {(caseStudy.gallery ?? []).map((image, index) => (
               <div key={image} className="relative aspect-square overflow-hidden rounded-xl border border-border bg-muted">
                 <Image
                   src={image}

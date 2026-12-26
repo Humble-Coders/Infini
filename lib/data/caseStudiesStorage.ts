@@ -357,6 +357,59 @@ export function caseStudyToDoc(item: StoredCaseStudy): WithId<CaseStudyDoc> {
   };
 }
 
+function mapRawCaseStudy(id: string, data: Record<string, unknown>): StoredCaseStudy {
+  const industryId =
+    caseStudyIndustryId((data.industryId as string) || (data.industry as string)) || "aerospace";
+  const publishedAtVal = data.publishedAt as { toDate?: () => Date } | undefined;
+  const specsObj = (data.specs && typeof data.specs === "object" ? data.specs : undefined) as
+    | CaseStudySpecs
+    | undefined;
+
+  return {
+    id,
+    slug: (typeof data.slug === "string" && data.slug) || id,
+    title: (typeof data.title === "string" && data.title) || "",
+    industry:
+      caseStudyIndustryName(industryId) ||
+      (typeof data.industry === "string" && data.industry) ||
+      industryId.replace(/-/g, " "),
+    industryId,
+    challenge: (typeof data.challenge === "string" && data.challenge) || "",
+    solution: (typeof data.solution === "string" && data.solution) || "",
+    process: typeof data.process === "string" ? data.process : undefined,
+    result: typeof data.result === "string" ? data.result : undefined,
+    results: Array.isArray(data.results) ? (data.results as CaseStudyResult[]) : undefined,
+    beforeRa: (typeof data.beforeRa === "string" && data.beforeRa) || "",
+    afterRa: (typeof data.afterRa === "string" && data.afterRa) || "",
+    toolLifeGain: (typeof data.toolLifeGain === "string" && data.toolLifeGain) || "",
+    beforeImage:
+      (typeof data.beforeImage === "string" && data.beforeImage) || "/images/cutting-tool-1.jpg",
+    afterImage:
+      (typeof data.afterImage === "string" && data.afterImage) || "/images/cutting-tool-3.webp",
+    material:
+      (typeof data.material === "string" && data.material) || specsObj?.material || "Specialty Alloy",
+    specs: specsObj,
+    gallery: Array.isArray(data.gallery) ? (data.gallery as string[]) : undefined,
+    seo: (data.seo && typeof data.seo === "object" ? data.seo : undefined) as SeoMap | undefined,
+    published: typeof data.published === "boolean" ? data.published : true,
+    // publishedAt first: edits used to overwrite createdAt with the time of the edit.
+    createdAt:
+      publishedAtVal && typeof publishedAtVal.toDate === "function"
+        ? publishedAtVal.toDate().toISOString()
+        : typeof data.createdAt === "string"
+          ? data.createdAt
+          : undefined,
+    sourceUrl: typeof data.sourceUrl === "string" ? data.sourceUrl : undefined,
+  };
+}
+
+async function readPublishedCaseStudiesViaClientSdk(): Promise<StoredCaseStudy[]> {
+  const { collection, getDocsFromServer, query, where } = await import("firebase/firestore");
+  const { requireDb } = await import("./firestore");
+  const snap = await getDocsFromServer(query(collection(requireDb(), "caseStudies"), where("published", "==", true)));
+  return snap.docs.map((d) => mapRawCaseStudy(d.id, d.data() as Record<string, unknown>));
+}
+
 /**
  * Retrieve all case studies (for admin console).
  */
@@ -372,35 +425,12 @@ export async function getStoredCaseStudies(): Promise<StoredCaseStudy[]> {
         .get();
 
       if (!snapshot.empty) {
-        return snapshot.docs.map((doc) => {
-          const data = doc.data();
-          const industryId = caseStudyIndustryId(data.industryId || data.industry) || "aerospace";
-          return {
-            id: doc.id,
-            slug: data.slug || doc.id,
-            title: data.title || "",
-            industry: caseStudyIndustryName(industryId) || data.industry || industryId.replace(/-/g, " "),
-            industryId,
-            challenge: data.challenge || "",
-            solution: data.solution || "",
-            process: data.process,
-            result: data.result,
-            results: data.results,
-            beforeRa: data.beforeRa || "",
-            afterRa: data.afterRa || "",
-            toolLifeGain: data.toolLifeGain || "",
-            beforeImage: data.beforeImage || "/images/cutting-tool-1.jpg",
-            afterImage: data.afterImage || "/images/cutting-tool-3.webp",
-            material: data.material || data.specs?.material || "Specialty Alloy",
-            specs: data.specs,
-            gallery: data.gallery,
-            seo: data.seo,
-            published: typeof data.published === "boolean" ? data.published : true,
-            // publishedAt first: edits used to overwrite createdAt with the time of the edit.
-            createdAt: data.publishedAt?.toDate ? data.publishedAt.toDate().toISOString() : data.createdAt,
-            sourceUrl: data.sourceUrl,
-          };
-        });
+        return snapshot.docs.map((doc) => mapRawCaseStudy(doc.id, doc.data() as Record<string, unknown>));
+      }
+      // Also check unordered in case docs were imported without `publishedAt`
+      const fallbackSnap = await adminDb.collection("caseStudies").get();
+      if (!fallbackSnap.empty) {
+        return fallbackSnap.docs.map((doc) => mapRawCaseStudy(doc.id, doc.data() as Record<string, unknown>));
       }
       // An empty collection is a real answer in production, never a cue for demo data.
       return [];
@@ -441,29 +471,40 @@ export async function getStoredCaseStudies(): Promise<StoredCaseStudy[]> {
 
 /**
  * Retrieve all published case studies for public pages (`HomePage`, `/case-studies`).
+ * Falls back to the public Firestore Client SDK in production if Admin SDK credentials
+ * are unavailable (e.g., Vercel previews without FIREBASE_ADMIN_* env vars).
  */
 export async function getStoredPublishedCaseStudies(): Promise<WithId<CaseStudyDoc>[]> {
-  const all = await getStoredCaseStudies();
-  const published = all
-    .filter((cs) => cs.published)
-    .map(caseStudyToDoc);
+  let studies: StoredCaseStudy[];
+  try {
+    studies = await getStoredCaseStudies();
+  } catch (adminErr) {
+    if (process.env.NODE_ENV !== "production") throw adminErr;
+    console.warn(
+      "[caseStudiesStorage] Admin SDK read failed, falling back to public Firestore SDK:",
+      (adminErr as Error)?.message
+    );
+    studies = await readPublishedCaseStudiesViaClientSdk();
+  }
 
-  return published;
+  return studies
+    .filter((cs) => cs.published)
+    .map(caseStudyToDoc)
+    .sort((a, b) => (b.publishedAt?.toDate().getTime() ?? 0) - (a.publishedAt?.toDate().getTime() ?? 0));
 }
 
 /**
  * Retrieve single case study by slug.
  */
 export async function getStoredCaseStudyBySlug(slug: string): Promise<WithId<CaseStudyDoc> | null> {
-  const all = await getStoredCaseStudies();
-  const found = all.find((cs) => cs.slug === slug);
-  if (!found) return null;
-
-  if (process.env.NODE_ENV === "production" && !found.published) {
-    return null;
+  if (process.env.NODE_ENV === "production") {
+    const published = await getStoredPublishedCaseStudies();
+    return published.find((cs) => cs.slug === slug) ?? null;
   }
 
-  return caseStudyToDoc(found);
+  const all = await getStoredCaseStudies();
+  const found = all.find((cs) => cs.slug === slug);
+  return found ? caseStudyToDoc(found) : null;
 }
 
 /**
@@ -478,10 +519,8 @@ export async function getStoredCaseStudiesByIndustry(industryId: string): Promis
  * Retrieve all published slugs for `generateStaticParams`.
  */
 export async function getStoredPublishedCaseStudySlugs(): Promise<string[]> {
-  const all = await getStoredCaseStudies();
-  return all
-    .filter((cs) => cs.published)
-    .map((cs) => cs.slug);
+  const published = await getStoredPublishedCaseStudies();
+  return published.map((cs) => cs.slug);
 }
 
 /**

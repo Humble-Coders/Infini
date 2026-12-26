@@ -6,6 +6,7 @@ import { adminAuth, adminDb } from "@/backend/firebase/admin";
 import { requireApiRole, SETTINGS_ROLES } from "@/lib/auth/requireApiRole";
 import { isRole } from "@/lib/auth/session";
 import { sendPasswordResetEmail } from "@/lib/leadNotification";
+import { sanitizeInput } from "@/lib/security/sanitize";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -44,7 +45,8 @@ export async function POST(request: NextRequest) {
   const guard = await requireApiRole(request, SETTINGS_ROLES);
   if (guard.error) return guard.error;
 
-  const body = await request.json().catch(() => ({}));
+  const rawBody = await request.json().catch(() => ({}));
+  const body = sanitizeInput<Record<string, unknown>>(rawBody);
   const email = String(body.email || "").trim().toLowerCase();
   const name = String(body.name || "").trim().slice(0, 100);
   if (!EMAIL_RE.test(email) || !name || !isRole(body.role)) {
@@ -78,7 +80,8 @@ export async function PATCH(request: NextRequest) {
   const guard = await requireApiRole(request, SETTINGS_ROLES);
   if (guard.error) return guard.error;
 
-  const body = await request.json().catch(() => ({}));
+  const rawBody = await request.json().catch(() => ({}));
+  const body = sanitizeInput<Record<string, unknown>>(rawBody);
   const uid = typeof body.uid === "string" ? body.uid : "";
   if (!uid || (body.role !== undefined && !isRole(body.role)) || (body.disabled !== undefined && typeof body.disabled !== "boolean")) {
     return NextResponse.json({ error: "Invalid change." }, { status: 400 });

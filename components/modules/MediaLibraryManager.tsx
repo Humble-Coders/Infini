@@ -67,8 +67,28 @@ export function MediaLibraryManager({ initialAssets }: { initialAssets?: MediaAs
 
   useEffect(() => {
     if (initialAssets) return;
-    fetchAssets(true);
-  }, [fetchAssets, initialAssets]);
+    let ignore = false;
+    const load = async () => {
+      try {
+        const res = await fetch("/api/admin/media");
+        const json = await res.json();
+        if (json.ok && Array.isArray(json.assets) && !ignore) {
+          setAssets(json.assets);
+        }
+      } catch (err) {
+        console.warn("[MediaLibraryManager] Fetch error:", err);
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    };
+    void load();
+    return () => {
+      ignore = true;
+    };
+  }, [initialAssets]);
 
   // Store the file in Firebase Storage and describe it for the library entry.
   const processFile = async (file: File): Promise<{

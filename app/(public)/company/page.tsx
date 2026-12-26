@@ -7,8 +7,9 @@ import { HERO_IMAGERY } from "@/lib/constants/heroImagery";
 import { getPage, getSection } from "@/lib/data/pages";
 import { getActiveCertifications } from "@/lib/data/certifications";
 import { CertificationsBlock } from "@/components/certifications/CertificationsBlock";
-import { canonicalUrl, ogTitle, pageTitle } from "@/lib/seo";
+import { canonicalUrl, ogTitle, pageTitle, siteUrl } from "@/lib/seo";
 import { shareCard } from "@/lib/shareCard";
+import { JsonLd, breadcrumbJsonLd } from "@/components/seo/JsonLd";
 
 interface HeroCopy {
   eyebrow: string;
@@ -69,6 +70,12 @@ export default async function CompanyPage() {
 
   return (
     <main className="min-h-screen bg-background">
+      <JsonLd
+        data={breadcrumbJsonLd(siteUrl(), [
+          { name: "Home", path: "/" },
+          { name: "Company", path: "/company" },
+        ])}
+      />
       <PhotoHero
         eyebrow={hero?.eyebrow ?? "Company"}
         heading={hero?.heading ?? "A specialist surface finishing partner, not a manufacturer."}

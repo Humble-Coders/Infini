@@ -170,6 +170,43 @@ export function articleToNewsDoc(item: StoredArticle): WithId<NewsDoc> {
   };
 }
 
+export function mapRawArticle(id: string, data: Record<string, unknown>): StoredArticle {
+  const publishedAtVal = data.publishedAt as { toDate?: () => Date } | undefined;
+  const dateStr =
+    publishedAtVal && typeof publishedAtVal.toDate === "function"
+      ? publishedAtVal.toDate().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+      : (typeof data.publishedDate === "string" && data.publishedDate) || "Recently";
+
+  const seoObj = (data.seo && typeof data.seo === "object" ? data.seo : {}) as Record<string, unknown>;
+
+  return {
+    id,
+    slug: (typeof data.slug === "string" && data.slug) || id,
+    title: (typeof data.title === "string" && data.title) || "",
+    excerpt: (typeof data.excerpt === "string" && data.excerpt) || "",
+    body: (typeof data.body === "string" && data.body) || "",
+    coverImage:
+      (typeof data.coverImage === "string" && data.coverImage) || "/images/placeholders/process-01-bevel-pinion.jpg",
+    tags: Array.isArray(data.tags) ? (data.tags as string[]) : ["Technology"],
+    status: data.status === "draft" ? "draft" : "published",
+    publishedDate: dateStr,
+    author:
+      (typeof data.author === "string" && data.author) ||
+      (typeof data.authorId === "string" && data.authorId) ||
+      "Infini Engineering",
+    readTime: (typeof data.readTime === "string" && data.readTime) || "5 min read",
+    seoTitle:
+      (typeof seoObj.title === "string" && seoObj.title) || (typeof data.seoTitle === "string" && data.seoTitle) || "",
+    seoDesc:
+      (typeof seoObj.description === "string" && seoObj.description) ||
+      (typeof data.seoDesc === "string" && data.seoDesc) ||
+      "",
+    createdAt:
+      (typeof data.createdAt === "string" && data.createdAt) ||
+      (publishedAtVal && typeof publishedAtVal.toDate === "function" ? publishedAtVal.toDate().toISOString() : undefined),
+  };
+}
+
 /**
  * Retrieve all news articles (published + drafts) for the admin console.
  */
@@ -181,29 +218,7 @@ export async function getStoredArticles(): Promise<StoredArticle[]> {
       const { adminDb } = await import("@/backend/firebase/admin");
       const snapshot = await adminDb.collection("news").get();
       if (!snapshot.empty) {
-        return snapshot.docs.map((doc) => {
-          const data = doc.data();
-          const dateStr = data.publishedAt?.toDate
-            ? data.publishedAt.toDate().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
-            : data.publishedDate || "Recently";
-
-          return {
-            id: doc.id,
-            slug: data.slug || doc.id,
-            title: data.title || "",
-            excerpt: data.excerpt || "",
-            body: data.body || "",
-            coverImage: data.coverImage || "/images/placeholders/process-01-bevel-pinion.jpg",
-            tags: Array.isArray(data.tags) ? data.tags : ["Technology"],
-            status: data.status === "draft" ? "draft" : "published",
-            publishedDate: dateStr,
-            author: data.author || data.authorId || "Infini Engineering",
-            readTime: data.readTime || "5 min read",
-            seoTitle: data.seo?.title || data.seoTitle || "",
-            seoDesc: data.seo?.description || data.seoDesc || "",
-            createdAt: data.createdAt || (data.publishedAt?.toDate ? data.publishedAt.toDate().toISOString() : undefined),
-          };
-        });
+        return snapshot.docs.map((doc) => mapRawArticle(doc.id, doc.data() as Record<string, unknown>));
       }
       // An empty collection is a real answer in production, never a cue for demo data.
       return [];
@@ -256,12 +271,29 @@ export async function getStoredArticles(): Promise<StoredArticle[]> {
   return INITIAL_ARTICLES;
 }
 
+async function readPublishedNewsViaClientSdk(): Promise<StoredArticle[]> {
+  const { collection, getDocsFromServer, query, where } = await import("firebase/firestore");
+  const { requireDb } = await import("./firestore");
+  const snap = await getDocsFromServer(query(collection(requireDb(), "news"), where("status", "==", "published")));
+  return snap.docs.map((d) => mapRawArticle(d.id, d.data() as Record<string, unknown>));
+}
+
 /**
  * Retrieve all published news articles for public `/news` page (sorted newest first).
+ * Falls back to the public Firestore Client SDK in production if Admin SDK credentials
+ * are unavailable (e.g., Vercel previews without FIREBASE_ADMIN_* env vars).
  */
 export async function getStoredPublishedNews(): Promise<WithId<NewsDoc>[]> {
-  const all = await getStoredArticles();
-  const published = all
+  let articles: StoredArticle[];
+  try {
+    articles = await getStoredArticles();
+  } catch (adminErr) {
+    if (process.env.NODE_ENV !== "production") throw adminErr;
+    console.warn("[newsStorage] Admin SDK read failed, falling back to public Firestore SDK:", (adminErr as Error)?.message);
+    articles = await readPublishedNewsViaClientSdk();
+  }
+
+  const published = articles
     .filter((a) => a.status === "published")
     .map(articleToNewsDoc);
 
@@ -274,26 +306,22 @@ export async function getStoredPublishedNews(): Promise<WithId<NewsDoc>[]> {
  * Retrieve a single news article by slug for public `/news/[slug]` page.
  */
 export async function getStoredNewsBySlug(slug: string): Promise<WithId<NewsDoc> | null> {
-  const all = await getStoredArticles();
-  const found = all.find((a) => a.slug === slug);
-  if (!found) return null;
-
-  // In production, only return published articles
-  if (process.env.NODE_ENV === "production" && found.status !== "published") {
-    return null;
+  if (process.env.NODE_ENV === "production") {
+    const published = await getStoredPublishedNews();
+    return published.find((a) => a.slug === slug) ?? null;
   }
 
-  return articleToNewsDoc(found);
+  const all = await getStoredArticles();
+  const found = all.find((a) => a.slug === slug);
+  return found ? articleToNewsDoc(found) : null;
 }
 
 /**
  * Retrieve all published news slugs for `generateStaticParams`.
  */
 export async function getStoredPublishedNewsSlugs(): Promise<string[]> {
-  const all = await getStoredArticles();
-  return all
-    .filter((a) => a.status === "published")
-    .map((a) => a.slug);
+  const published = await getStoredPublishedNews();
+  return published.map((a) => a.slug);
 }
 
 /**
